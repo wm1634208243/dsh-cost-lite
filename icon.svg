@@ -1,26 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="dsh-cost-lite">
-  <title>dsh-cost-lite</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="128" height="128" role="img" aria-label="Glass Columns">
   <defs>
-    <linearGradient id="bg" x1="6" y1="4" x2="60" y2="62" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#6366f1"/>
-      <stop offset="0.52" stop-color="#3b82f6"/>
-      <stop offset="1" stop-color="#14b8a6"/>
+    <linearGradient id="i-bg" x1="4" y1="2" x2="60" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#061225"/>
+      <stop offset="0.55" stop-color="#0b2440"/>
+      <stop offset="1" stop-color="#0a3a4a"/>
     </linearGradient>
-    <linearGradient id="coin" x1="18" y1="14" x2="46" y2="50" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#dbeafe"/>
-    </linearGradient>
-    <linearGradient id="shine" x1="10" y1="8" x2="42" y2="34" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.36"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </linearGradient>
+    <radialGradient id="i-light" cx="0.3" cy="0.12" r="0.8">
+      <stop offset="0" stop-color="#7dd3fc" stop-opacity="0.28"/>
+      <stop offset="1" stop-color="#7dd3fc" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="i-b1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a5f3fc"/><stop offset="1" stop-color="#38bdf8"/></linearGradient>
+    <linearGradient id="i-b2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ddd6fe"/><stop offset="1" stop-color="#818cf8"/></linearGradient>
+    <linearGradient id="i-b3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#99f6e4"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient>
   </defs>
-  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#bg)"/>
-  <path d="M3 19C3 10.16 10.16 3 19 3h26C53.84 3 61 10.16 61 19v9c-8.8 4.6-16.8 6.2-24.5 4.8C24.2 30.8 13.2 24.4 3 19Z" fill="url(#shine)"/>
-  <circle cx="32" cy="33.2" r="18.2" fill="#1e1b4b" opacity="0.2"/>
-  <circle cx="32" cy="32" r="17.5" fill="url(#coin)"/>
-  <circle cx="32" cy="32" r="17.5" fill="none" stroke="#a5b4fc" stroke-width="1.6"/>
-  <path d="M24 21.5 32 32.2 40 21.5M32 32.2V45.5M25.6 36.2h12.8M25.6 41.2h12.8" fill="none" stroke="#3730a3" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="49" cy="14.5" r="2.7" fill="#fde68a"/>
-  <path d="M52.6 22.4l1.1 2.4 2.4 1.1-2.4 1.1-1.1 2.4-1.1-2.4-2.4-1.1 2.4-1.1 1.1-2.4Z" fill="#fef3c7" opacity="0.95"/>
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#i-bg)"/>
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#i-light)"/>
+  <rect x="3.7" y="3.7" width="56.6" height="56.6" rx="15.4" fill="none" stroke="#ffffff" stroke-opacity="0.13" stroke-width="1"/>
+  <rect x="17.6" y="33.5" width="8.4" height="17.5" rx="3.6" fill="url(#i-b1)"/>
+  <rect x="20.2" y="34.8" width="2.2" height="14.4" rx="1.1" fill="#ffffff" fill-opacity="0.4"/>
+  <rect x="27.8" y="25.5" width="8.4" height="25.5" rx="3.6" fill="url(#i-b2)"/>
+  <rect x="30.4" y="26.8" width="2.2" height="22.4" rx="1.1" fill="#ffffff" fill-opacity="0.36"/>
+  <rect x="38" y="16" width="8.4" height="35" rx="3.6" fill="url(#i-b3)"/>
+  <rect x="40.6" y="17.3" width="2.2" height="31.9" rx="1.1" fill="#ffffff" fill-opacity="0.38"/>
+  <rect x="14.5" y="50.2" width="35" height="1.8" rx="0.9" fill="#ffffff" fill-opacity="0.28"/>
 </svg>
