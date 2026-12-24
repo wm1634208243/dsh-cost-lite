@@ -22,7 +22,7 @@ import {
   summarize,
 } from '../lib/store.js'
 import { formatSummary } from '../lib/format.js'
-import { accountCall, apply, REPORT_ROUTE, TURN_ROUTE, BALANCE_ROUTE } from '../index.js'
+import { accountCall, apply, REPORT_ROUTE, TURN_ROUTE, BALANCE_ROUTE, PLATFORM_ROUTE } from '../index.js'
 
 const USAGE = { inputTokens: 217666, outputTokens: 53589, cacheReadTokens: 3950720 }
 const OFFPEAK = Date.parse('2026-12-24T05:00:00Z') // Beijing 13:00, Thursday
@@ -266,6 +266,9 @@ function makeCtx() {
     get(name) {
       if (name === 'deepseekAccount') {
         return {
+          async getPlatformSession() {
+            return { token: 'test-grant', origin: 'https://platform.deepseek.com', requestHeaders: { 'x-client-platform': 'desktop-mac' } }
+          },
           async getBalance() {
             return {
               status: 'ready',
@@ -493,6 +496,68 @@ test('apply: BALANCE_ROUTE reads the DeepSeek account wallet through the host se
     else process.env.DSH_HOME = prev
     if (prevKey === undefined) delete process.env.DEEPSEEK_API_KEY
     else process.env.DEEPSEEK_API_KEY = prevKey
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('apply: PLATFORM_ROUTE reads official account usage with the DSH account grant', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
+  const prev = process.env.DSH_HOME
+  const prevFetch = globalThis.fetch
+  process.env.DSH_HOME = home
+  const d = new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10)
+  const costBody = { code: 0, data: { biz_code: 0, biz_data: [{ days: [{ date: d, data: [{ model: 'deepseek-flash', usage: [
+    { type: 'PROMPT_TOKEN', amount: '0' },
+    { type: 'PROMPT_CACHE_HIT_TOKEN', amount: '3.09613568' },
+    { type: 'PROMPT_CACHE_MISS_TOKEN', amount: '1.046233' },
+    { type: 'RESPONSE_TOKEN', amount: '2.1532' },
+    { type: 'REQUEST', amount: 0 },
+  ] }] }] }] } }
+  const amountBody = { code: 0, data: { biz_code: 0, biz_data: [{ days: [{ date: d, data: [{ model: 'deepseek-flash', usage: [
+    { type: 'PROMPT_TOKEN', amount: 0 },
+    { type: 'PROMPT_CACHE_HIT_TOKEN', amount: 112778880 },
+    { type: 'PROMPT_CACHE_MISS_TOKEN', amount: 763799 },
+    { type: 'RESPONSE_TOKEN', amount: 402500 },
+    { type: 'REQUEST', amount: 462 },
+  ] }] }] }] } }
+  const fetchCalls = []
+  let authHeader = null
+  globalThis.fetch = async (url, init) => {
+    const u = String(url)
+    fetchCalls.push(u)
+    authHeader = init.headers['x-dsh-auth-token']
+    assert.ok(u.startsWith('https://platform.deepseek.com/api/v0/usage/'))
+    return { ok: true, status: 200, async json() { return u.includes('/usage/cost?') ? costBody : amountBody } }
+  }
+  try {
+    const { ctx, getRoute } = makeCtx()
+    apply(ctx)
+    const route = getRoute(PLATFORM_ROUTE)
+    assert.equal(typeof route.handler, 'function')
+    let status = 0
+    let body = ''
+    await new Promise(resolve => {
+      route.handler({ method: 'GET', url: `${PLATFORM_ROUTE}?refresh=1` }, { writeHead(code) { status = code }, end(text) { body = text; resolve() } })
+    })
+    assert.equal(status, 200)
+    const json = JSON.parse(body)
+    assert.equal(json.ok, true)
+    assert.equal(authHeader, 'test-grant')
+    assert.equal(json.platform.date, d)
+    assert.equal(json.platform.currency, 'CNY')
+    near(json.platform.costCny, 6.29556868)
+    assert.equal(json.platform.requests, 462)
+    assert.equal(json.platform.tokens, 113945179)
+    assert.equal(json.platform.breakdown.cacheHit.tokens, 112778880)
+    assert.equal(json.platform.breakdown.cacheMiss.tokens, 763799)
+    assert.equal(json.platform.breakdown.output.tokens, 402500)
+    near(json.platform.breakdown.cacheHit.costCny, 3.09613568)
+    near(json.platform.month.costCny, 6.29556868)
+    assert.equal(fetchCalls.length, 2)
+  } finally {
+    globalThis.fetch = prevFetch
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
     rmSync(home, { recursive: true, force: true })
   }
 })

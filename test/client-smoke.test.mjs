@@ -30,6 +30,7 @@ const WEEK = {
 const SESSION = { ...TODAY, period: 'total' }
 const TURN = { ok: true, calls: 2, costCny: 0.05, unpricedCalls: 0, usage: { input: 10, cacheRead: 20, cacheWrite: 0, output: 30, reasoning: 0 } }
 const BALANCE = { ok: true, balance: { currency: 'CNY', totalBalance: 46.84, grantedBalance: 0, toppedUpBalance: 46.84, source: 'account' } }
+const PLATFORM = { ok: true, platform: { date: '2026-12-24', currency: 'CNY', costCny: 5.69, requests: 422, tokens: 94638613, breakdown: { cacheHit: { tokens: 1, costCny: 1 }, cacheMiss: { tokens: 1, costCny: 1 }, output: { tokens: 1, costCny: 1 }, prompt: { tokens: 0, costCny: 0 }, requests: { count: 422, costCny: 0 } }, month: { costCny: 5.69, requests: 422, tokens: 94638613 }, fetchedAt: '2026-12-24T05:30:00.000Z' } }
 
 function textOf(node) {
   if (node === null || node === undefined || node === false) return ''
@@ -60,6 +61,7 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     ['/dsh-cost-lite/report?period=total&sessionId=sess-1', SESSION],
     ['/dsh-cost-lite/turn?sessionId=sess-1&turn=2', TURN],
     ['/dsh-cost-lite/balance?refresh=0', BALANCE],
+    ['/dsh-cost-lite/platform?refresh=0', PLATFORM],
   ])
   globalThis.window = { __ModuleLoader__: { load(definition) { captured = definition } } }
   globalThis.fetch = async url => {
@@ -118,8 +120,14 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     // --- dialog opens on chip click ---
     readyCard.props.onClick()
     const dialog = comp('shell.overlay')
+    void dialog() // opening triggers loadPlatform()
+    await new Promise(resolve => setTimeout(resolve, 10))
     const tree = dialog()
     const allText = textOf(tree)
+    assert.match(allText, /官方平台 · 今日/)
+    assert.match(allText, /官方消费 ¥5\.6900 · 422 次 · 94,638,613 tokens/)
+    assert.match(allText, /本机估算与官方差额 \+¥5\.4502/)
+    assert.ok(fetchCalls.includes('/dsh-cost-lite/platform?refresh=0'))
     assert.match(allText, /DSH Cost Lite · 费用账本/)
     assert.match(allText, /¥0\.2398/)
     assert.match(allText, /按模型/)

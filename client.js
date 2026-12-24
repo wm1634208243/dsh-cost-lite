@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
     const REPORT = '/dsh-cost-lite/report'
     const TURN = '/dsh-cost-lite/turn'
     const BALANCE = '/dsh-cost-lite/balance'
+    const PLATFORM = '/dsh-cost-lite/platform'
     const REFRESH_MS = 30_000
 
     const CSS = `
@@ -137,6 +138,7 @@ window.__ModuleLoader__.load({
           turns: {},
           sessions: {},
           balance: { status: 'idle', value: null, error: '' },
+          platform: { status: 'idle', value: null, error: '' },
         }
 
         const emit = () => {
@@ -232,6 +234,24 @@ window.__ModuleLoader__.load({
           })
         }
 
+        function loadPlatform(force = false) {
+          const flight = 'platform'
+          if (disposed || inFlight.has(flight)) return
+          const prev = state.platform
+          if (!force && prev && (prev.status === 'ready' || prev.status === 'loading')) return
+          inFlight.add(flight)
+          setState({ platform: { status: prev && prev.value ? 'ready' : 'loading', value: prev && prev.value ? prev.value : null, error: '' } })
+          fetchJson(`${PLATFORM}?refresh=${force ? '1' : '0'}`).then(value => {
+            inFlight.delete(flight)
+            if (disposed) return
+            setState({ platform: { status: 'ready', value, error: '' } })
+          }).catch(error => {
+            inFlight.delete(flight)
+            if (disposed) return
+            setState({ platform: { status: 'error', value: prev && prev.value ? prev.value : null, error: String((error && error.message) || error) } })
+          })
+        }
+
         /* ---------------- lifecycle ---------------- */
         ctx.effect(() => {
           if (typeof document !== 'undefined' && document.head) {
@@ -264,7 +284,7 @@ window.__ModuleLoader__.load({
             for (const id of Object.keys(state.sessions)) loadSession(id, true)
           }, REFRESH_MS)
           if (timer && typeof timer.unref === 'function') timer.unref()
-          balanceTimer = setInterval(() => { if (!disposed) loadBalance(true) }, 60_000)
+          balanceTimer = setInterval(() => { if (!disposed) { loadBalance(true); loadPlatform(true) } }, 60_000)
           if (balanceTimer && typeof balanceTimer.unref === 'function') balanceTimer.unref()
           return () => {
             if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
@@ -372,6 +392,7 @@ window.__ModuleLoader__.load({
         const CostDialog = () => {
           const snap = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
           if (!snap.open) return null
+          loadPlatform()
           const period = snap.period
           if (snap.reports[period] && snap.reports[period].status === 'idle') loadReport(period)
           const rec = snap.reports[period] || { status: 'loading', value: null, error: '' }
@@ -432,6 +453,24 @@ window.__ModuleLoader__.load({
 
             const bars = dayBars(data)
             if (bars) children.push(h('div', { key: 'days-wrap' }, bars))
+          }
+
+          const platform = snap.platform && snap.platform.value ? snap.platform.value.platform : null
+          if (platform) {
+            const diff = (Number(platform.costCny) || 0) - (Number(data && data.costCny) || 0)
+            const diffText = diff >= 0 ? `+${formatCny(diff)}` : `-${formatCny(-diff)}`
+            children.push(h('div', { className: 'dcl-section', key: 'platform' },
+              h('div', { className: 'dcl-h' }, '官方平台 · 今日（账号全量）'),
+              h('div', { className: 'dcl-row-meta' },
+                `官方消费 ${formatCny(platform.costCny)} · ${formatInt(platform.requests)} 次 · ${formatInt(platform.tokens)} tokens`),
+              h('div', { className: 'dcl-row-meta' },
+                period === 'today'
+                  ? `本机估算与官方差额 ${diffText}；官方为账号级全量（含其他客户端、插件启用前、峰值时段用量），本机只统计 DSH 账本。`
+                  : '官方为今日账号级全量；切换「今日」页签可与本机估算对比差额。')))
+          } else if (snap.platform && snap.platform.status === 'error') {
+            children.push(h('div', { className: 'dcl-section', key: 'platform' },
+              h('div', { className: 'dcl-h' }, '官方平台 · 今日'),
+              h('div', { className: 'dcl-row-meta' }, `官方用量不可用：${snap.platform.error || '未登录 DeepSeek 账号'}`)))
           }
 
           children.push(h('div', { className: 'dcl-foot', key: 'foot' },

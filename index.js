@@ -26,6 +26,7 @@ import {
   summarize,
 } from './lib/store.js'
 import { formatSummary } from './lib/format.js'
+import { fetchPlatformUsage } from './lib/platform.js'
 
 export const name = 'dsh-cost-lite'
 export const inject = ['tools']
@@ -33,6 +34,7 @@ export const inject = ['tools']
 export const REPORT_ROUTE = '/dsh-cost-lite/report'
 export const TURN_ROUTE = '/dsh-cost-lite/turn'
 export const BALANCE_ROUTE = '/dsh-cost-lite/balance'
+export const PLATFORM_ROUTE = '/dsh-cost-lite/platform'
 const streamDepth = new AsyncLocalStorage()
 
 function walletList(list) {
@@ -324,6 +326,29 @@ export function apply(ctx, _config) {
     return balanceInFlight
   }
 
+  // Official Platform account usage (all clients, today + month), cached for a minute.
+  let platformCache = null
+  let platformInFlight = null
+  const getPlatformPayload = async force => {
+    if (!force && platformCache && Date.now() - platformCache.at < 60_000) return platformCache.value
+    if (!platformInFlight) {
+      platformInFlight = (async () => {
+        try {
+          const platform = await fetchPlatformUsage(ctx.get('deepseekAccount'))
+          if (platform === null) return { platform: null, error: '未登录 DeepSeek 账号，宿主未提供平台用量授权' }
+          const value = { platform }
+          platformCache = { at: Date.now(), value }
+          return value
+        } catch (error) {
+          return { platform: null, error: String(error?.message ?? error) }
+        } finally {
+          platformInFlight = null
+        }
+      })()
+    }
+    return platformInFlight
+  }
+
   // 1) Model-facing tool.
   if (ctx.tools && typeof ctx.tools.register === 'function') {
     ctx.tools.register({
@@ -408,6 +433,11 @@ export function apply(ctx, _config) {
     registerRoute(BALANCE_ROUTE, async url => {
       const payload = await getBalancePayload(url.searchParams.get('refresh') === '1')
       return payload.balance ? { balance: payload.balance } : { balance: null, error: payload.error }
+    })
+
+    registerRoute(PLATFORM_ROUTE, async url => {
+      const payload = await getPlatformPayload(url.searchParams.get('refresh') === '1')
+      return payload.platform ? { platform: payload.platform } : { platform: null, error: payload.error }
     })
   })
 }
