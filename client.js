@@ -387,7 +387,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'dcl-side-label' }, '余额'),
             h('span', { className: 'dcl-side-value' }, balanceText)),
           h('div', { className: 'dcl-side-row' },
-            h('span', { className: 'dcl-side-label' }, '今日'),
+            h('span', { className: 'dcl-side-label' }, '本机今日'),
             h('span', { className: 'dcl-side-value' }, todayText)),
           h('div', { className: 'dcl-side-row' },
             h('span', { className: 'dcl-side-label' }, '官方今日'),

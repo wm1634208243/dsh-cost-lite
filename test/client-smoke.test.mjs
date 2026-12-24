@@ -109,7 +109,7 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     const readyCard = card()
     const cardText = textOf(readyCard)
     assert.match(cardText, /余额¥46\.84/)
-    assert.match(cardText, /今日¥0\.2398/)
+    assert.match(cardText, /本机今日¥0\.2398/)
     assert.match(cardText, /官方今日¥5\.6900 ↗/)
     assert.match(cardText, /平价 · 30 分钟后进入高峰/)
     const officialLink = findElement(readyCard, n => n.type === 'a')
