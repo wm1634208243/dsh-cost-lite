@@ -124,6 +124,64 @@ window.__ModuleLoader__.load({
 .dcl-empty{padding:16px 0;font-size:12.5px;line-height:20px;color:rgba(148,163,184,.78)}
 .dcl-turn{margin-top:2px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);font-variant-numeric:tabular-nums;white-space:nowrap}
 .dcl-dock{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* ---------- light theme (DSH light: body without data-ds-dark-theme) ---------- */
+body:not([data-ds-dark-theme]) .dcl-side{color:#0f172a;background:linear-gradient(145deg,rgba(255,255,255,.84) 0%,rgba(255,255,255,.58) 40%,rgba(224,242,254,.55) 100%);border-color:rgba(15,23,42,.08);box-shadow:0 10px 28px rgba(15,23,42,.12),inset 0 1px 0 rgba(255,255,255,.96),inset 0 -1px 0 rgba(15,23,42,.05)}
+body:not([data-ds-dark-theme]) .dcl-side::before{background:radial-gradient(42% 38% at 14% 6%,rgba(129,140,248,.22),transparent 70%),radial-gradient(45% 42% at 92% 96%,rgba(45,212,191,.2),transparent 72%)}
+body:not([data-ds-dark-theme]) .dcl-side::after{background:linear-gradient(90deg,transparent,rgba(255,255,255,.95),transparent);opacity:.85}
+body:not([data-ds-dark-theme]) .dcl-side:hover{border-color:rgba(15,23,42,.15);box-shadow:0 14px 34px rgba(15,23,42,.16),inset 0 1px 0 rgba(255,255,255,1)}
+body:not([data-ds-dark-theme]) .dcl-brand-text{color:#475569}
+body:not([data-ds-dark-theme]) .dcl-pill{color:#0369a1;background:rgba(14,165,233,.12);border-color:rgba(14,165,233,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+body:not([data-ds-dark-theme]) .dcl-pill[data-phase="peak"]{color:#b45309;background:rgba(245,158,11,.14);border-color:rgba(245,158,11,.28)}
+body:not([data-ds-dark-theme]) .dcl-side-label{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-side-value{color:#0f172a;text-shadow:none}
+body:not([data-ds-dark-theme]) .dcl-row-today .dcl-side-label{color:#334155}
+body:not([data-ds-dark-theme]) .dcl-row-today .dcl-side-value{color:#0f172a;text-shadow:0 0 14px rgba(59,130,246,.18)}
+body:not([data-ds-dark-theme]) .dcl-peakbar{background:rgba(15,23,42,.09);box-shadow:inset 0 1px 2px rgba(15,23,42,.08)}
+body:not([data-ds-dark-theme]) .dcl-peakbar > i{background:linear-gradient(90deg,#3b82f6,#6366f1 55%,#0ea5e9);box-shadow:0 0 8px rgba(59,130,246,.25)}
+body:not([data-ds-dark-theme]) .dcl-side[data-phase="peak"] .dcl-peakbar > i{background:linear-gradient(90deg,#f59e0b,#f97316);box-shadow:0 0 8px rgba(249,115,22,.25)}
+body:not([data-ds-dark-theme]) .dcl-side-phase{color:#1d4ed8}
+body:not([data-ds-dark-theme]) .dcl-side[data-phase="peak"] .dcl-side-phase{color:#b45309}
+body:not([data-ds-dark-theme]) .dcl-ext{color:#0369a1}
+body:not([data-ds-dark-theme]) .dcl-ext:hover{color:#075985}
+body:not([data-ds-dark-theme]) .dcl-overlay{background:rgba(148,163,184,.22)}
+body:not([data-ds-dark-theme]) .dcl-card{background:linear-gradient(155deg,rgba(255,255,255,.93) 0%,rgba(248,250,252,.9) 45%,rgba(224,242,254,.84) 100%);color:#0f172a;border-color:rgba(15,23,42,.08);box-shadow:0 28px 80px rgba(15,23,42,.18),inset 0 1px 0 rgba(255,255,255,.96)}
+body:not([data-ds-dark-theme]) .dcl-card::before{background:radial-gradient(420px 180px at 8% 0%,rgba(99,102,241,.1),transparent 70%),radial-gradient(420px 200px at 100% 100%,rgba(20,184,166,.1),transparent 70%)}
+body:not([data-ds-dark-theme]) .dcl-title{color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-head-sub{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-close{background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.08);color:#475569}
+body:not([data-ds-dark-theme]) .dcl-close:hover{background:rgba(15,23,42,.1);color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-tabs{background:rgba(241,245,249,.85);border-color:rgba(15,23,42,.06);box-shadow:inset 0 1px 2px rgba(15,23,42,.06)}
+body:not([data-ds-dark-theme]) .dcl-tab{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-tab:hover{color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-tab[data-active="true"]{background:#ffffff;color:#0f172a;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 3px rgba(15,23,42,.14)}
+body:not([data-ds-dark-theme]) .dcl-amount{background:linear-gradient(180deg,#0f172a 20%,#0369a1 100%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 12px rgba(2,132,199,.16))}
+body:not([data-ds-dark-theme]) .dcl-currency{color:#0369a1}
+body:not([data-ds-dark-theme]) .dcl-hero-note{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-hero-note b{color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-peak{background:rgba(14,165,233,.08);border-color:rgba(14,165,233,.2);color:#0369a1}
+body:not([data-ds-dark-theme]) .dcl-peak[data-phase="peak"]{background:rgba(245,158,11,.1);border-color:rgba(245,158,11,.26);color:#b45309}
+body:not([data-ds-dark-theme]) .dcl-card-glass{background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(248,250,252,.48));border-color:rgba(15,23,42,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(15,23,42,.04)}
+body:not([data-ds-dark-theme]) .dcl-h{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-chart-grid{stroke:rgba(15,23,42,.08)}
+body:not([data-ds-dark-theme]) .dcl-chart-label{fill:#64748b}
+body:not([data-ds-dark-theme]) .dcl-chart-max{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-donut-value{color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-donut-caption{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-legend-name{color:#334155}
+body:not([data-ds-dark-theme]) .dcl-legend-value{color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-legend-pct{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-row{border-bottom-color:rgba(15,23,42,.08)}
+body:not([data-ds-dark-theme]) .dcl-row-name{color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-row-cost{color:#334155}
+body:not([data-ds-dark-theme]) .dcl-row-meta{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-bar{background:rgba(15,23,42,.08)}
+body:not([data-ds-dark-theme]) .dcl-link{color:#0369a1}
+body:not([data-ds-dark-theme]) .dcl-link:hover{color:#075985}
+body:not([data-ds-dark-theme]) .dcl-foot{border-top-color:rgba(15,23,42,.08);color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-empty{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
+
 `
 
     function formatCny(value) {
