@@ -10,7 +10,7 @@
 - 每次调用一行 JSON，随时可以用 `grep`/`jq` 审计
 - 内置 DeepSeek 官方 CNY 峰谷价表 + 可选单价覆盖
 
-> 状态：**v0.11.2 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
+> 状态：**v0.11.3 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
 
 ---
 
@@ -101,7 +101,7 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-cost-lite
 - **点击卡片打开明细弹窗**：
   - 今日 / 近 7 天 / 全部 三个页签；
 
-  - **跟随 DSH 主题 token + 全透明玻璃（v0.11.2）**：侧栏卡片 `background: transparent`，完全不铺任何底色/灰底/蓝色调；只保留 `backdrop-filter: blur(8px) saturate(1.12)` 让 DSH 侧栏的底色、壁纸渐变与纹理直接透过来并被轻微磨砂；玻璃轮廓仅由 `border-l3` 细边、顶部内高光与极轻阴影提供；hover 才叠 3% `label-primary` 着色。文字/峰谷/链接/进度条全部取 DSH 的 alias 与状态 token（`label-primary/secondary/tertiary`、`state-business-primary`、`state-warn-primary`），由 `body[data-ds-dark-theme]` 自动切换明暗。统计弹窗同样改为 1.5% 自适应着色 + `blur(14px) saturate(1.12)`，内部分区卡 `bg-module-platform` 26% 半透明；图表渐变、环形图、图例、按钮均跟随 DSH token。
+  - **跟随 DSH 主题 token + 通透玻璃（v0.11.3）**：侧栏卡片保持高透明（DSH 侧栏底色/壁纸直接透出），但不是“只有边框”：`backdrop-filter: blur(16px) saturate(1.2) brightness(1.03)` 做适度磨砂，左上带 8.5%→透明的柔和高光渐变，`::before` 叠一层镜面 sheen（左上聚光 + 斜向反光），`::after` 用 mask 做渐亮玻璃棱边（左上白 46%、右下 15%），再加顶部/左侧内高光与轻外阴影，hover 更亮。文字/峰谷/链接/进度条仍取 DSH alias 与状态 token。浅色主题的统计弹窗使用 `rgba(255,255,255,.84)` + `blur(24px) saturate(1.12)` 白霜玻璃底、内部分区 `rgba(248,250,252,.72)`，文字/图表/图例都走 DSH 深色 token，解决此前浅色模式下详情看不清的问题。
   - **数值平滑过渡**：侧栏「余额 / 本机今日 / 官方今日」和弹窗大号金额用 rAF 缓动补间（约 0.6s，三次缓出）从旧值滚动到新值，首次加载直接显示目标值不闪动；峰谷胶囊颜色、进度条宽度与配色带 CSS transition；支持 `prefers-reduced-motion` 关闭文字淡入动画。
   - **固定标题栏**：关闭按钮所在的头部固定在弹窗顶部不随内容滚动，仅下方内容区滚动；
   - **玻璃化重设计**：深蓝液态玻璃弹窗（半透明渐变 + 背景模糊 + 极光氛围光），顶部品牌冰柱标、大号渐变金额、分段胶囊页签、毛玻璃内容卡；
