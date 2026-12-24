@@ -1,11 +1,12 @@
 # dsh-cost-lite
 
-A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.4.0.
+A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.5.0.
 
 It observes each model call's `usage` on the host `llm/stream` waterfall (with an `assistant/message` fallback), prices it with DeepSeek's official **CNY** peak/off-peak table, and appends one JSON line per call to `$DSH_HOME/storages/dsh-cost-lite/calls/<day>.jsonl`. It exposes a model tool `cost_lite_report`, a read-only authenticated route `GET /dsh-cost-lite/report`, and a terminal CLI.
 
 - Zero third-party dependencies, no network access, no prompt/tool content stored.
-- UI: a sidebar card shows DeepSeek balance, today's estimated cost and a peak/off-peak progress bar; clicking opens a detail dialog (today/7d/all, token breakdown, per-model rows, daily bars, peak countdown) that also shows **official Platform account usage for today** (cost, API requests, tokens) and the difference vs the local DSH estimate. Per-turn and per-session costs are shown in the chat/composer. Balance and official usage come from the signed-in host DeepSeek account (the account grant is used only in memory for Platform requests).
+- UI: a sidebar card shows DeepSeek balance, today's local estimate, **official account-wide today cost** (with an ↗ link to the official usage page) and a peak/off-peak progress bar; clicking elsewhere opens a detail dialog (today/7d/all, token breakdown, per-model rows, daily bars, peak countdown) that also shows official Platform usage for today and the difference vs the local estimate. Per-turn and per-session costs are shown in the chat/composer.
+- Polling is configurable in `config.json` under `poll` (seconds): `reportSeconds` default 30 (local only), `balanceSeconds` default 120, `platformSeconds` default 300. Host-side caches prevent duplicate upstream calls. Platform usage is a private web-console endpoint, not a public API; keep intervals conservative (300 s+ recommended).
 - Also the model tool / HTTP routes / CLI.
 - Built-in DeepSeek CNY price schedule (2026-09): Flash off-peak ¥0.02 / ¥1 / ¥4 per 1M cache-read / uncached-input / output tokens, peak doubled; Pro ¥0.15 / ¥4.5 / ¥13.5 (peak doubled). Weekends and Chinese public holidays are off-peak. Peak windows: UTC 01–04 and 06–10.
 - Only providers whose id contains `deepseek` are priced; other calls are stored with `priced: false, costCny: 0` and reported as unpriced.

@@ -37,6 +37,24 @@ export const BALANCE_ROUTE = '/dsh-cost-lite/balance'
 export const PLATFORM_ROUTE = '/dsh-cost-lite/platform'
 const streamDepth = new AsyncLocalStorage()
 
+export const DEFAULT_POLL = Object.freeze({ reportSeconds: 30, balanceSeconds: 120, platformSeconds: 300 })
+
+function clampPollSeconds(value, min, max, fallback) {
+  const n = Number(value)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, Math.round(n)))
+}
+
+/** Normalize user-tunable polling intervals (seconds). */
+export function normalizePoll(raw) {
+  const p = raw && typeof raw === 'object' ? raw : {}
+  return {
+    reportSeconds: clampPollSeconds(p.reportSeconds, 10, 3600, DEFAULT_POLL.reportSeconds),
+    balanceSeconds: clampPollSeconds(p.balanceSeconds, 30, 3600, DEFAULT_POLL.balanceSeconds),
+    platformSeconds: clampPollSeconds(p.platformSeconds, 60, 3600, DEFAULT_POLL.platformSeconds),
+  }
+}
+
 function walletList(list) {
   if (!Array.isArray(list)) return []
   const out = []
@@ -174,6 +192,7 @@ export function accountCall({ paths, pricing, usage, meta, now = Date.now }) {
 export function apply(ctx, _config) {
   const paths = resolvePaths(process.env)
   const config = readConfig(paths)
+  const poll = normalizePoll(config.poll)
   const pricing = {
     peakEnabled: config.peakEnabled !== false,
     holidays: Array.isArray(config.holidays) ? config.holidays : DEFAULT_HOLIDAYS,
@@ -297,18 +316,19 @@ export function apply(ctx, _config) {
     const period = ['today', '7d', 'total'].includes(args?.period) ? args.period : 'today'
     const sessionId = typeof args?.sessionId === 'string' && args.sessionId.trim() ? args.sessionId.trim() : null
     const turn = Number.isInteger(args?.turn) && args.turn >= 0 ? args.turn : null
-    return summarize(readCalls(paths), {
+    return { ...summarize(readCalls(paths), {
       period, sessionId, turn,
       peakEnabled: pricing.peakEnabled,
       holidays: pricing.holidays,
-    })
+    }), poll }
   }
 
-  // Balance is polled by the sidebar card at most once a minute.
+  // Upstream balance lookups never happen more often than the configured interval.
+  const balanceTtlMs = Math.max(5, poll.balanceSeconds - 5) * 1000
   let balanceCache = null
   let balanceInFlight = null
   const getBalancePayload = async force => {
-    if (!force && balanceCache && Date.now() - balanceCache.at < 60_000) return balanceCache.value
+    if (!force && balanceCache && Date.now() - balanceCache.at < balanceTtlMs) return balanceCache.value
     if (!balanceInFlight) {
       balanceInFlight = (async () => {
         try {
@@ -326,11 +346,12 @@ export function apply(ctx, _config) {
     return balanceInFlight
   }
 
-  // Official Platform account usage (all clients, today + month), cached for a minute.
+  // Official Platform account usage (all clients, today + month); cached for the configured interval.
+  const platformTtlMs = Math.max(10, poll.platformSeconds - 5) * 1000
   let platformCache = null
   let platformInFlight = null
   const getPlatformPayload = async force => {
-    if (!force && platformCache && Date.now() - platformCache.at < 60_000) return platformCache.value
+    if (!force && platformCache && Date.now() - platformCache.at < platformTtlMs) return platformCache.value
     if (!platformInFlight) {
       platformInFlight = (async () => {
         try {

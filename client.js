@@ -21,6 +21,7 @@ window.__ModuleLoader__.load({
     const BALANCE = '/dsh-cost-lite/balance'
     const PLATFORM = '/dsh-cost-lite/platform'
     const REFRESH_MS = 30_000
+    const OFFICIAL_USAGE_URL = 'https://platform.deepseek.com/usage'
 
     const CSS = `
 .dcl-chip{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:32px;margin:0 8px 4px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.24));border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;line-height:18px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
@@ -38,6 +39,8 @@ window.__ModuleLoader__.load({
 .dcl-side[data-phase="peak"] .dcl-peakbar > i{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .dcl-side-phase{font-size:11px;line-height:15px;color:var(--dsw-alias-accent-primary,#60a5fa);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcl-side[data-phase="peak"] .dcl-side-phase{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
+.dcl-ext{color:var(--dsw-alias-accent-primary,#60a5fa);text-decoration:none;cursor:pointer;font-weight:500}
+.dcl-ext:hover{text-decoration:underline}
 .dcl-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.32));backdrop-filter:var(--dsw-mask-blur,none)}
 .dcl-card{box-sizing:border-box;display:flex;flex-direction:column;width:min(580px,100%);max-height:min(760px,calc(100vh - 48px));overflow:auto;padding:20px;border:1px solid var(--dsw-alias-border-l4,rgba(0,0,0,.16));border-radius:var(--dsw-radius-panel,16px);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.18))}
 .dcl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -125,6 +128,8 @@ window.__ModuleLoader__.load({
         let styleElement = null
         let timer = null
         let balanceTimer = null
+        let platformTimer = null
+        let pollSeconds = { reportSeconds: 30, balanceSeconds: 120, platformSeconds: 300 }
         const inFlight = new Set()
         const listeners = new Set()
         let state = {
@@ -160,6 +165,51 @@ window.__ModuleLoader__.load({
           return body
         }
 
+        function normalizeClientPoll(raw) {
+          const p = raw && typeof raw === 'object' ? raw : {}
+          const clamp = (value, min, max, fallback) => {
+            const n = Number(value)
+            if (!Number.isFinite(n)) return fallback
+            return Math.min(max, Math.max(min, Math.round(n)))
+          }
+          return {
+            reportSeconds: clamp(p.reportSeconds, 10, 3600, 30),
+            balanceSeconds: clamp(p.balanceSeconds, 30, 3600, 120),
+            platformSeconds: clamp(p.platformSeconds, 60, 3600, 300),
+          }
+        }
+
+        function clearTimers() {
+          if (timer !== null) { clearInterval(timer); timer = null }
+          if (balanceTimer !== null) { clearInterval(balanceTimer); balanceTimer = null }
+          if (platformTimer !== null) { clearInterval(platformTimer); platformTimer = null }
+        }
+
+        function scheduleTimers() {
+          if (disposed) return
+          clearTimers()
+          timer = setInterval(() => {
+            if (disposed) return
+            loadReport('today', true)
+            if (state.reports['7d'].status === 'ready') loadReport('7d', true)
+            if (state.reports.total.status === 'ready') loadReport('total', true)
+            for (const id of Object.keys(state.sessions)) loadSession(id, true)
+          }, pollSeconds.reportSeconds * 1000)
+          balanceTimer = setInterval(() => { if (!disposed) loadBalance(false) }, pollSeconds.balanceSeconds * 1000)
+          platformTimer = setInterval(() => { if (!disposed) loadPlatform(false) }, pollSeconds.platformSeconds * 1000)
+          for (const handle of [timer, balanceTimer, platformTimer]) {
+            if (handle && typeof handle.unref === 'function') handle.unref()
+          }
+        }
+
+        function applyPollSettings(raw) {
+          if (!raw) return
+          const next = normalizeClientPoll(raw)
+          if (JSON.stringify(next) === JSON.stringify(pollSeconds)) return
+          pollSeconds = next
+          scheduleTimers()
+        }
+
         function loadReport(period, force = false) {
           const key = `report:${period}`
           if (disposed || inFlight.has(key)) return
@@ -171,6 +221,7 @@ window.__ModuleLoader__.load({
           fetchJson(`${REPORT}?period=${encodeURIComponent(period)}`).then(value => {
             inFlight.delete(key)
             if (disposed) return
+            if (value && value.poll) applyPollSettings(value.poll)
             setState({ reports: { ...state.reports, [period]: { status: 'ready', value, error: '' } } })
           }).catch(error => {
             inFlight.delete(key)
@@ -261,8 +312,7 @@ window.__ModuleLoader__.load({
           }
           return () => {
             disposed = true
-            if (timer !== null) clearInterval(timer)
-            if (balanceTimer !== null) clearInterval(balanceTimer)
+            clearTimers()
             if (styleElement) { try { styleElement.remove() } catch {} styleElement = null }
             listeners.clear()
             inFlight.clear()
@@ -276,22 +326,12 @@ window.__ModuleLoader__.load({
           if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
             window.addEventListener('keydown', onKeyDown)
           }
-          timer = setInterval(() => {
-            if (disposed) return
-            loadReport('today', true)
-            if (state.reports['7d'].status === 'ready') loadReport('7d', true)
-            if (state.reports.total.status === 'ready') loadReport('total', true)
-            for (const id of Object.keys(state.sessions)) loadSession(id, true)
-          }, REFRESH_MS)
-          if (timer && typeof timer.unref === 'function') timer.unref()
-          balanceTimer = setInterval(() => { if (!disposed) { loadBalance(true); loadPlatform(true) } }, 60_000)
-          if (balanceTimer && typeof balanceTimer.unref === 'function') balanceTimer.unref()
+          scheduleTimers()
           return () => {
             if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
               window.removeEventListener('keydown', onKeyDown)
             }
-            if (timer !== null) { clearInterval(timer); timer = null }
-            if (balanceTimer !== null) { clearInterval(balanceTimer); balanceTimer = null }
+            clearTimers()
           }
         }, 'dsh-cost-lite: refresh timer')
 
@@ -300,6 +340,7 @@ window.__ModuleLoader__.load({
           const snap = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
           loadReport('today')
           loadBalance()
+          loadPlatform()
           const rec = snap.reports.today
           const value = rec.value
           const phase = value && value.peak && value.peak.enabled === true ? value.peak : null
@@ -307,6 +348,9 @@ window.__ModuleLoader__.load({
           const balRec = snap.balance
           const bal = balRec && balRec.value ? balRec.value.balance : null
           const balanceText = bal ? formatBalance(bal) : balRec && balRec.status === 'error' ? '—' : '…'
+          const platRec = snap.platform
+          const plat = platRec && platRec.value ? platRec.value.platform : null
+          const officialText = plat ? formatCny(plat.costCny) : platRec && platRec.status === 'error' ? '—' : '…'
           let phaseText = ''
           let barPct = 100
           if (phase) {
@@ -345,6 +389,16 @@ window.__ModuleLoader__.load({
           h('div', { className: 'dcl-side-row' },
             h('span', { className: 'dcl-side-label' }, '今日'),
             h('span', { className: 'dcl-side-value' }, todayText)),
+          h('div', { className: 'dcl-side-row' },
+            h('span', { className: 'dcl-side-label' }, '官方今日'),
+            h('a', {
+              className: 'dcl-side-value dcl-ext',
+              href: OFFICIAL_USAGE_URL,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              title: '打开 DeepSeek 官方用量信息页面',
+              onClick: event => { event.stopPropagation() },
+            }, `${officialText} ↗`)),
           phase ? h('div', { className: 'dcl-peakbar', 'aria-hidden': true }, h('i', { style: { width: `${barPct.toFixed(1)}%` } })) : null,
           phase ? h('div', { className: 'dcl-side-phase' }, phaseText) : null)
         }
@@ -466,11 +520,15 @@ window.__ModuleLoader__.load({
               h('div', { className: 'dcl-row-meta' },
                 period === 'today'
                   ? `本机估算与官方差额 ${diffText}；官方为账号级全量（含其他客户端、插件启用前、峰值时段用量），本机只统计 DSH 账本。`
-                  : '官方为今日账号级全量；切换「今日」页签可与本机估算对比差额。')))
+                  : '官方为今日账号级全量；切换「今日」页签可与本机估算对比差额。'),
+              h('div', { className: 'dcl-row-meta' },
+                h('a', { className: 'dcl-link', href: OFFICIAL_USAGE_URL, target: '_blank', rel: 'noopener noreferrer' }, '打开官方用量信息页面 ↗'))))
           } else if (snap.platform && snap.platform.status === 'error') {
             children.push(h('div', { className: 'dcl-section', key: 'platform' },
               h('div', { className: 'dcl-h' }, '官方平台 · 今日'),
-              h('div', { className: 'dcl-row-meta' }, `官方用量不可用：${snap.platform.error || '未登录 DeepSeek 账号'}`)))
+              h('div', { className: 'dcl-row-meta' }, `官方用量不可用：${snap.platform.error || '未登录 DeepSeek 账号'}`),
+              h('div', { className: 'dcl-row-meta' },
+                h('a', { className: 'dcl-link', href: OFFICIAL_USAGE_URL, target: '_blank', rel: 'noopener noreferrer' }, '打开官方用量信息页面 ↗'))))
           }
 
           children.push(h('div', { className: 'dcl-foot', key: 'foot' },

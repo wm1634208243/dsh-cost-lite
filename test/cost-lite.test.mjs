@@ -13,6 +13,7 @@ import {
   PRICE_VERSION,
   peakInfo,
 } from '../lib/pricing.js'
+import { DEFAULT_POLL, normalizePoll } from '../index.js'
 import {
   addDays,
   appendCall,
@@ -31,6 +32,17 @@ const PEAK = Date.parse('2026-12-24T02:00:00Z') // Beijing 10:00, Thursday
 function near(actual, expected, eps = 1e-9) {
   assert.ok(Math.abs(actual - expected) <= eps, `expected ${expected}, got ${actual}`)
 }
+
+test('normalizePoll: defaults, overrides and clamps', () => {
+  assert.deepEqual(normalizePoll(undefined), DEFAULT_POLL)
+  assert.deepEqual(normalizePoll({ reportSeconds: 20, balanceSeconds: 180, platformSeconds: 600 }), {
+    reportSeconds: 20, balanceSeconds: 180, platformSeconds: 600,
+  })
+  assert.deepEqual(normalizePoll({ reportSeconds: 1, balanceSeconds: 5, platformSeconds: 10 }), {
+    reportSeconds: 10, balanceSeconds: 30, platformSeconds: 60,
+  })
+  assert.deepEqual(normalizePoll({ reportSeconds: 'abc' }), DEFAULT_POLL)
+})
 
 test('normalizeModelName strips provider prefixes', () => {
   assert.equal(normalizeModelName('deepseek-account:deepseek-flash'), 'deepseek-flash')
@@ -320,6 +332,7 @@ test('apply: llm/stream usage is priced, written, and reported by tool + HTTP ro
     const summary = await tool.execute({ period: 'today' })
     assert.equal(summary.calls, 1)
     near(summary.costCny, 0.5110364)
+    assert.deepEqual(summary.poll, DEFAULT_POLL)
     assert.match(tool.output.render({}, summary)[0].text, /¥0\.5110/)
 
     let status = 0
