@@ -57,7 +57,7 @@ window.__ModuleLoader__.load({
 .dcl-side[data-phase="peak"] .dcl-side-phase{color:rgba(253,230,138,.9)}
 .dcl-ext{color:#7dd3fc;text-decoration:none;cursor:pointer;font-weight:500;font-size:11.5px;transition:color .15s ease}
 .dcl-ext:hover{color:#bae6fd;text-decoration:underline}
-.dcl-alert-card{width:min(540px,100%);padding:22px 22px 18px}
+.dcl-alert-card{width:min(540px,100%);padding:22px 22px 18px;overflow:auto}
 .dcl-alert-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .dcl-alert-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border-radius:10px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.3);color:#fbbf24;font-size:17px;font-weight:700}
 .dcl-alert-title{margin:0;font-size:17px;line-height:24px;font-weight:650;color:#f8fafc}
@@ -73,10 +73,11 @@ window.__ModuleLoader__.load({
 .dcl-btn-primary:hover{background:linear-gradient(180deg,rgba(56,189,248,.4),rgba(99,102,241,.34))}
 .dcl-warning-card{border-color:rgba(251,191,36,.2);background:linear-gradient(160deg,rgba(245,158,11,.09),rgba(255,255,255,.02))}
 .dcl-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,8,18,.56);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
-.dcl-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(860px,calc(100vh - 48px));overflow:auto;padding:20px 22px 16px;border-radius:24px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(155deg,rgba(30,41,59,.94) 0%,rgba(15,23,42,.96) 45%,rgba(12,34,48,.94) 100%);color:#e2e8f0;box-shadow:0 28px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%)}
+.dcl-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(860px,calc(100vh - 48px));overflow:hidden;padding:0;border-radius:24px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(155deg,rgba(30,41,59,.94) 0%,rgba(15,23,42,.96) 45%,rgba(12,34,48,.94) 100%);color:#e2e8f0;box-shadow:0 28px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%)}
 .dcl-card::before{content:"";position:absolute;inset:0;border-radius:24px;pointer-events:none;background:radial-gradient(420px 180px at 8% 0%,rgba(99,102,241,.22),transparent 70%),radial-gradient(420px 200px at 100% 100%,rgba(20,184,166,.16),transparent 70%);z-index:0}
 .dcl-card > *{position:relative;z-index:1}
-.dcl-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dcl-body{flex:1 1 auto;min-height:0;overflow-y:auto;padding:0 22px 16px;scrollbar-gutter:stable}
+.dcl-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex:none;padding:20px 22px 0}
 .dcl-head-left{display:flex;align-items:center;gap:10px;min-width:0}
 .dcl-mark-lg{width:30px;height:30px;padding:5px 4px 4px;gap:2px;border-radius:9px}
 .dcl-mark-lg i{width:4.2px;border-radius:2px 2px 1.2px 1.2px}
@@ -808,13 +809,13 @@ body:not([data-ds-dark-theme]) .dcl-channel-meta{color:#64748b}
           const close = () => setState({ open: false })
           const children = []
 
-          children.push(h('div', { className: 'dcl-head', key: 'head' },
+          const header = h('div', { className: 'dcl-head', key: 'head' },
             h('div', { className: 'dcl-head-left' },
               h('span', { className: 'dcl-mark dcl-mark-lg', 'aria-hidden': true }, h('i'), h('i'), h('i')),
               h('div', null,
                 h('h2', { className: 'dcl-title' }, 'DSH Cost Lite · 费用账本'),
                 h('div', { className: 'dcl-head-sub' }, '本机 DSH 账本估算 · 官方平台对账'))),
-            h('button', { type: 'button', className: 'dcl-close', onClick: close, 'aria-label': '关闭', title: '关闭' }, '×')))
+            h('button', { type: 'button', className: 'dcl-close', onClick: close, 'aria-label': '关闭', title: '关闭' }, '×'))
 
           children.push(h('div', { className: 'dcl-tabs', key: 'tabs', role: 'tablist' },
             [['today', '今日'], ['7d', '近 7 天'], ['total', '全部']].map(([p, text]) => h('button', {
@@ -938,7 +939,9 @@ body:not([data-ds-dark-theme]) .dcl-channel-meta{color:#64748b}
           return h('div', {
             className: 'dcl-overlay', key: 'dcl-overlay',
             onMouseDown: event => { if (event.target === event.currentTarget) close() },
-          }, h('div', { className: 'dcl-card', role: 'dialog', 'aria-modal': true, 'aria-label': 'DSH Cost Lite 费用明细' }, children))
+          }, h('div', { className: 'dcl-card', role: 'dialog', 'aria-modal': true, 'aria-label': 'DSH Cost Lite 费用明细' },
+            header,
+            h('div', { className: 'dcl-body' }, children)))
         }
 
         const TurnCost = props => {

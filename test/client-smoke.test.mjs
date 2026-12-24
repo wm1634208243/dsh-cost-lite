@@ -197,6 +197,9 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     // --- close button hides dialog ---
     const closeBtn = findElement(weekTree, n => n.type === 'button' && n.props['aria-label'] === '关闭')
     assert.ok(closeBtn)
+    const bodyEl = findElement(weekTree, n => n.props && n.props.className === 'dcl-body')
+    assert.ok(bodyEl, 'scrollable body exists')
+    assert.equal(findElement(bodyEl, n => n.props && n.props['aria-label'] === '关闭'), null, 'close button must stay outside scroll area')
     closeBtn.props.onClick()
     assert.equal(dialog(), null)
 
