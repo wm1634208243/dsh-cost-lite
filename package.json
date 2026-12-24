@@ -1,6 +1,6 @@
 {
   "name": "dsh-cost-lite",
-  "version": "0.11.0",
+  "version": "0.11.1",
   "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：侧栏卡片与统计弹窗全部使用 DSH 主题 token 自动适配暗/浅主题；支持官方 DeepSeek 按量价、第三方渠道与订阅 Plan 等值、官方价兜底与价格/峰谷不一致弹窗、渠道拆分统计、图表、轮询与官方平台对账。",
   "type": "module",
   "main": "index.js",

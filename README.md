@@ -10,7 +10,7 @@
 - 每次调用一行 JSON，随时可以用 `grep`/`jq` 审计
 - 内置 DeepSeek 官方 CNY 峰谷价表 + 可选单价覆盖
 
-> 状态：**v0.11.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
+> 状态：**v0.11.1 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
 
 ---
 
@@ -101,7 +101,7 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-cost-lite
 - **点击卡片打开明细弹窗**：
   - 今日 / 近 7 天 / 全部 三个页签；
 
-  - **跟随 DSH 主题 token（v0.11.0）**：侧栏卡片与统计弹窗全部改用 DSH 自身的 alias / 状态 token —— `--dsw-alias-bg-layer-1/2`、`--dsw-alias-bg-module-platform`、`--dsw-alias-border-l1/l2/l3`、`--dsw-alias-label-primary/secondary/tertiary`、`--dsw-alias-interactive-bg-hover/active`、`--dsw-alias-state-business-primary/warn-primary/success-primary/error-primary`、`--dsw-alias-bg-mask-1`、`--dsw-static-blue-400`、`--dsw-static-violet-400`，由 `body[data-ds-dark-theme]` 自动切换，不再硬编码蓝黑色调/纯白或写浅色专用覆盖。暗色下卡片为 DSH 中性灰玻璃（bg-layer-2→bg-layer-1 半透明 + border-l2 + 顶部内高光 + `blur(24px) saturate(1.12)`），浅色下自动变近白磨砂 + 深色文字；峰谷胶囊/链接/进度条使用 DSH 蓝与琥珀，弹窗卡、内部分区卡、渠道卡、图表渐变、环形图、图例和按钮全部跟随主题 token。
+  - **跟随 DSH 主题 token + 真·透明玻璃（v0.11.0 / v0.11.1）**：侧栏卡片不再铺任何实色渐变或灰底——背景只有 `color-mix(in srgb, var(--dsw-alias-label-primary) 3%, transparent)`（暗色下相当于 3% 白、浅色下相当于 3% 墨色，只是极轻的玻璃着色），`backdrop-filter: blur(30px) saturate(1.3)` 直接模糊并提亮 DSH 侧栏自身底色/壁纸纹理，让 DSH 界面原样透过来；仅保留 `border-l2` 细边、顶部内高光和极轻阴影。文字/峰谷/链接/进度条全部取 DSH 的 alias 与状态 token（`label-primary/secondary/tertiary`、`state-business-primary`、`state-warn-primary`），由 `body[data-ds-dark-theme]` 自动切换明暗。统计弹窗同样改为 4% 自适应着色 + `blur(30px) saturate(1.3)` 清透玻璃，内部分区卡 `bg-module-platform` 42% 半透明；图表渐变、环形图、图例、按钮均跟随 DSH token。
   - **数值平滑过渡**：侧栏「余额 / 本机今日 / 官方今日」和弹窗大号金额用 rAF 缓动补间（约 0.6s，三次缓出）从旧值滚动到新值，首次加载直接显示目标值不闪动；峰谷胶囊颜色、进度条宽度与配色带 CSS transition；支持 `prefers-reduced-motion` 关闭文字淡入动画。
   - **固定标题栏**：关闭按钮所在的头部固定在弹窗顶部不随内容滚动，仅下方内容区滚动；
   - **玻璃化重设计**：深蓝液态玻璃弹窗（半透明渐变 + 背景模糊 + 极光氛围光），顶部品牌冰柱标、大号渐变金额、分段胶囊页签、毛玻璃内容卡；
