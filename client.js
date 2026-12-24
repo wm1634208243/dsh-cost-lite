@@ -18,6 +18,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const REPORT = '/dsh-cost-lite/report'
     const TURN = '/dsh-cost-lite/turn'
+    const BALANCE = '/dsh-cost-lite/balance'
     const REFRESH_MS = 30_000
 
     const CSS = `
@@ -25,6 +26,17 @@ window.__ModuleLoader__.load({
 .dcl-chip:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .dcl-chip:focus-visible{outline:2px solid var(--dsw-alias-border-focus,currentColor);outline-offset:1px}
 .dcl-chip[data-state="error"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
+.dcl-side{flex:1 1 100%;box-sizing:border-box;width:100%;margin:0 0 4px;padding:2px 10px 6px;display:flex;flex-direction:column;gap:2px;cursor:pointer;border-radius:8px;outline:none}
+.dcl-side:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.dcl-side:focus-visible{outline:2px solid var(--dsw-alias-border-focus,currentColor);outline-offset:1px}
+.dcl-side-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;line-height:18px}
+.dcl-side-label{color:var(--dsw-alias-label-secondary,#888);white-space:nowrap}
+.dcl-side-value{color:var(--dsw-alias-label-primary,inherit);font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.dcl-peakbar{height:5px;border-radius:999px;background:var(--dsw-alias-border-subtle,rgba(127,127,127,.2));overflow:hidden;margin-top:4px}
+.dcl-peakbar > i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-accent-primary,#60a5fa);transition:width .3s ease}
+.dcl-side[data-phase="peak"] .dcl-peakbar > i{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
+.dcl-side-phase{font-size:11px;line-height:15px;color:var(--dsw-alias-accent-primary,#60a5fa);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcl-side[data-phase="peak"] .dcl-side-phase{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .dcl-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.32));backdrop-filter:var(--dsw-mask-blur,none)}
 .dcl-card{box-sizing:border-box;display:flex;flex-direction:column;width:min(580px,100%);max-height:min(760px,calc(100vh - 48px));overflow:auto;padding:20px;border:1px solid var(--dsw-alias-border-l4,rgba(0,0,0,.16));border-radius:var(--dsw-radius-panel,16px);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.18))}
 .dcl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -77,6 +89,22 @@ window.__ModuleLoader__.load({
       return Number.isFinite(n) && n > 0 ? Math.round(n).toLocaleString('en-US') : '0'
     }
 
+    function formatDuration(minutes) {
+      const total = Math.max(0, Math.round(minutes))
+      if (total < 1) return '不到 1 分钟'
+      if (total < 60) return `${total} 分钟`
+      const hours = Math.floor(total / 60)
+      const rest = total % 60
+      return rest > 0 ? `${hours} 小时 ${rest} 分钟` : `${hours} 小时`
+    }
+
+    function formatBalance(balance) {
+      if (!balance || !Number.isFinite(Number(balance.totalBalance))) return '—'
+      const currency = String(balance.currency || '').toUpperCase()
+      const sign = currency === 'USD' ? '$' : currency === 'CNY' ? '¥' : ''
+      return `${sign}${Number(balance.totalBalance).toFixed(2)}${sign ? '' : ` ${currency}`}`
+    }
+
     function turnNumberOf(props) {
       const t = props && props.turn
       if (typeof t === 'number' && Number.isFinite(t)) return t
@@ -95,6 +123,7 @@ window.__ModuleLoader__.load({
         let disposed = false
         let styleElement = null
         let timer = null
+        let balanceTimer = null
         const inFlight = new Set()
         const listeners = new Set()
         let state = {
@@ -103,9 +132,11 @@ window.__ModuleLoader__.load({
           reports: {
             today: { status: 'idle', value: null, error: '' },
             '7d': { status: 'idle', value: null, error: '' },
+            total: { status: 'idle', value: null, error: '' },
           },
           turns: {},
           sessions: {},
+          balance: { status: 'idle', value: null, error: '' },
         }
 
         const emit = () => {
@@ -183,6 +214,24 @@ window.__ModuleLoader__.load({
           })
         }
 
+        function loadBalance(force = false) {
+          const flight = 'balance'
+          if (disposed || inFlight.has(flight)) return
+          const prev = state.balance
+          if (!force && prev && (prev.status === 'ready' || prev.status === 'loading')) return
+          inFlight.add(flight)
+          setState({ balance: { status: prev && prev.value ? 'ready' : 'loading', value: prev && prev.value ? prev.value : null, error: '' } })
+          fetchJson(`${BALANCE}?refresh=${force ? '1' : '0'}`).then(value => {
+            inFlight.delete(flight)
+            if (disposed) return
+            setState({ balance: { status: 'ready', value, error: '' } })
+          }).catch(error => {
+            inFlight.delete(flight)
+            if (disposed) return
+            setState({ balance: { status: 'error', value: prev && prev.value ? prev.value : null, error: String((error && error.message) || error) } })
+          })
+        }
+
         /* ---------------- lifecycle ---------------- */
         ctx.effect(() => {
           if (typeof document !== 'undefined' && document.head) {
@@ -193,6 +242,7 @@ window.__ModuleLoader__.load({
           return () => {
             disposed = true
             if (timer !== null) clearInterval(timer)
+            if (balanceTimer !== null) clearInterval(balanceTimer)
             if (styleElement) { try { styleElement.remove() } catch {} styleElement = null }
             listeners.clear()
             inFlight.clear()
@@ -210,38 +260,73 @@ window.__ModuleLoader__.load({
             if (disposed) return
             loadReport('today', true)
             if (state.reports['7d'].status === 'ready') loadReport('7d', true)
+            if (state.reports.total.status === 'ready') loadReport('total', true)
             for (const id of Object.keys(state.sessions)) loadSession(id, true)
           }, REFRESH_MS)
           if (timer && typeof timer.unref === 'function') timer.unref()
+          balanceTimer = setInterval(() => { if (!disposed) loadBalance(true) }, 60_000)
+          if (balanceTimer && typeof balanceTimer.unref === 'function') balanceTimer.unref()
           return () => {
             if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
               window.removeEventListener('keydown', onKeyDown)
             }
             if (timer !== null) { clearInterval(timer); timer = null }
+            if (balanceTimer !== null) { clearInterval(balanceTimer); balanceTimer = null }
           }
         }, 'dsh-cost-lite: refresh timer')
 
         /* ---------------- components ---------------- */
-        const TodayCostChip = () => {
+        const SidebarCostCard = () => {
           const snap = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
           loadReport('today')
+          loadBalance()
           const rec = snap.reports.today
           const value = rec.value
-          let label = '今日 …'
-          let chipState = 'loading'
-          if (value) { label = `今日 ${formatCny(value.costCny)}`; chipState = 'ready' }
-          else if (rec.status === 'error') { label = '今日 读取失败'; chipState = 'error' }
+          const phase = value && value.peak && value.peak.enabled === true ? value.peak : null
+          const todayText = value ? formatCny(value.costCny) : rec.status === 'error' ? '读取失败' : '…'
+          const balRec = snap.balance
+          const bal = balRec && balRec.value ? balRec.value.balance : null
+          const balanceText = bal ? formatBalance(bal) : balRec && balRec.status === 'error' ? '—' : '…'
+          let phaseText = ''
+          let barPct = 100
+          if (phase) {
+            if (phase.prevChangeAt && phase.nextChangeAt && phase.nextChangeAt > phase.prevChangeAt && value.generatedAt) {
+              const nowMs = Date.parse(value.generatedAt)
+              barPct = Math.max(0, Math.min(100, (nowMs - phase.prevChangeAt) / (phase.nextChangeAt - phase.prevChangeAt) * 100))
+            }
+            const parts = [phase.phase === 'peak' ? '高峰' : '平价']
+            if (phase.weekend) parts.push('周末全天平价')
+            else if (phase.holiday) parts.push('节假日全天平价')
+            if (phase.nextChangeAt && value.generatedAt) {
+              const minutes = (phase.nextChangeAt - Date.parse(value.generatedAt)) / 60000
+              parts.push(`${formatDuration(minutes)}后${phase.nextPhase === 'peak' ? '进入高峰' : '回到平价'}`)
+            }
+            phaseText = parts.join(' · ')
+          }
           const title = value
             ? `dsh-cost-lite 今日：${value.calls} 次调用，估算 ${formatCny(value.costCny)}（CNY）。点击查看明细；仅统计本机 DSH 账本。`
             : 'dsh-cost-lite：点击查看今日费用明细'
-          return h('button', {
-            type: 'button',
-            className: 'dcl-chip',
-            'data-state': chipState,
-            title,
+          const open = () => { setState({ open: true }); loadReport(state.period) }
+          return h('div', {
+            className: 'dcl-side',
+            role: 'button',
+            tabIndex: 0,
+            'data-phase': phase ? phase.phase : 'none',
             'aria-label': title,
-            onClick: () => { setState({ open: true }); loadReport(state.period) },
-          }, label)
+            title,
+            onClick: open,
+            onKeyDown: event => {
+              if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open() }
+            },
+          },
+          h('div', { className: 'dcl-side-row' },
+            h('span', { className: 'dcl-side-label' }, '余额'),
+            h('span', { className: 'dcl-side-value' }, balanceText)),
+          h('div', { className: 'dcl-side-row' },
+            h('span', { className: 'dcl-side-label' }, '今日'),
+            h('span', { className: 'dcl-side-value' }, todayText)),
+          phase ? h('div', { className: 'dcl-peakbar', 'aria-hidden': true }, h('i', { style: { width: `${barPct.toFixed(1)}%` } })) : null,
+          phase ? h('div', { className: 'dcl-side-phase' }, phaseText) : null)
         }
 
         const peakText = peak => {
@@ -299,7 +384,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dcl-close', onClick: close, 'aria-label': '关闭', title: '关闭' }, '×')))
 
           children.push(h('div', { className: 'dcl-tabs', key: 'tabs', role: 'tablist' },
-            [['today', '今日'], ['7d', '近 7 天']].map(([p, text]) => h('button', {
+            [['today', '今日'], ['7d', '近 7 天'], ['total', '全部']].map(([p, text]) => h('button', {
               key: p, type: 'button', role: 'tab', className: 'dcl-tab', 'data-active': period === p ? 'true' : 'false',
               'aria-selected': period === p ? 'true' : 'false',
               onClick: () => { setState({ period: p }); loadReport(p) },
@@ -395,7 +480,7 @@ window.__ModuleLoader__.load({
 
         /* ---------------- slot registrations ---------------- */
         ctx.slots.inject('sidebar.footer.action', function* () {
-          yield ctx.slots.register({ name: 'sidebar.footer.action', id: 'dsh-cost-lite-today', order: 55 }, TodayCostChip)
+          yield ctx.slots.register({ name: 'sidebar.footer.action', id: 'dsh-cost-lite-today', order: 0 }, SidebarCostCard)
         })
         ctx.slots.inject('shell.overlay', function* () {
           yield ctx.slots.register({ name: 'shell.overlay', id: 'dsh-cost-lite-dialog', order: 600 }, CostDialog)

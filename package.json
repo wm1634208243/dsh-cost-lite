@@ -1,7 +1,7 @@
 {
   "name": "dsh-cost-lite",
-  "version": "0.2.0",
-  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：按 DeepSeek 官方人民币峰谷价估算每次调用成本，提供侧栏今日费用徽标与明细弹窗、每轮/本会话费用、cost_lite_report 工具、只读 HTTP 路由与独立 CLI。零第三方依赖、无网络访问。",
+  "version": "0.3.0",
+  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件（参照 dsh-cost-meter 的界面思路）：侧栏显示官方余额、今日费用与峰谷进度条，明细弹窗（今日/近7天/全部、Token构成、按模型、按天趋势）、每轮/本会话费用、cost_lite_report 工具、只读 HTTP 路由与 CLI。零第三方依赖。",
   "type": "module",
   "main": "index.js",
   "icon": "./icon.svg",
@@ -64,7 +64,7 @@
   "dshhub": {
     "schemaVersion": 1,
     "displayName": "dsh-cost-lite",
-    "summary": "DeepSeek Harness 轻量费用账本：官方人民币峰谷价估算、逐次调用 JSONL 账本、侧栏今日费用徽标与明细弹窗（今日/近7天、Token构成、按模型、按天趋势、峰谷倒计时）、每轮与本会话费用、cost_lite_report 工具、只读 HTTP 路由与 CLI。",
+    "summary": "DeepSeek Harness 轻量费用账本：官方人民币峰谷价估算、逐次调用 JSONL 账本、侧栏余额/今日/峰谷进度条、明细弹窗、每轮与本会话费用、cost_lite_report 工具、只读 HTTP 路由与 CLI。",
     "categories": [
       "费用",
       "Web UI",

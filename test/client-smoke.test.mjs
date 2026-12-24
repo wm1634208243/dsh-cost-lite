@@ -5,7 +5,7 @@ const TODAY = {
   ok: true, period: 'today', calls: 3, unpricedCalls: 0, costCny: 0.2398,
   generatedAt: '2026-12-24T05:30:00.000Z', today: '2026-12-24',
   usage: { input: 100, cacheRead: 500, cacheWrite: 0, output: 200, reasoning: 0 },
-  peak: { enabled: true, phase: 'offPeak', weekend: false, holiday: false, nextChangeAt: Date.parse('2026-12-24T06:00:00Z'), nextPhase: 'peak' },
+  peak: { enabled: true, phase: 'offPeak', weekend: false, holiday: false, prevChangeAt: Date.parse('2026-12-24T04:00:00Z'), nextChangeAt: Date.parse('2026-12-24T06:00:00Z'), nextPhase: 'peak' },
   byModel: {
     'deepseek-flash': { calls: 3, unpricedCalls: 0, costCny: 0.2398, usage: { input: 100, cacheRead: 500, cacheWrite: 0, output: 200, reasoning: 0 } },
   },
@@ -16,7 +16,7 @@ const WEEK = {
   ok: true, period: '7d', calls: 5, unpricedCalls: 1, costCny: 0.5,
   generatedAt: '2026-12-24T05:30:00.000Z', today: '2026-12-24',
   usage: { input: 900, cacheRead: 1500, cacheWrite: 0, output: 300, reasoning: 0 },
-  peak: { enabled: true, phase: 'offPeak', weekend: false, holiday: false, nextChangeAt: Date.parse('2026-12-24T06:00:00Z'), nextPhase: 'peak' },
+  peak: { enabled: true, phase: 'offPeak', weekend: false, holiday: false, prevChangeAt: Date.parse('2026-12-24T04:00:00Z'), nextChangeAt: Date.parse('2026-12-24T06:00:00Z'), nextPhase: 'peak' },
   byModel: {
     'deepseek-flash': { calls: 4, unpricedCalls: 0, costCny: 0.5, usage: { input: 900, cacheRead: 1500, cacheWrite: 0, output: 300, reasoning: 0 } },
     'other-model': { calls: 1, unpricedCalls: 1, costCny: 0, usage: { input: 10, cacheRead: 0, cacheWrite: 0, output: 20, reasoning: 0 } },
@@ -29,6 +29,7 @@ const WEEK = {
 
 const SESSION = { ...TODAY, period: 'total' }
 const TURN = { ok: true, calls: 2, costCny: 0.05, unpricedCalls: 0, usage: { input: 10, cacheRead: 20, cacheWrite: 0, output: 30, reasoning: 0 } }
+const BALANCE = { ok: true, balance: { currency: 'CNY', totalBalance: 46.84, grantedBalance: 0, toppedUpBalance: 46.84, source: 'account' } }
 
 function textOf(node) {
   if (node === null || node === undefined || node === false) return ''
@@ -58,6 +59,7 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     ['/dsh-cost-lite/report?period=7d', WEEK],
     ['/dsh-cost-lite/report?period=total&sessionId=sess-1', SESSION],
     ['/dsh-cost-lite/turn?sessionId=sess-1&turn=2', TURN],
+    ['/dsh-cost-lite/balance?refresh=0', BALANCE],
   ])
   globalThis.window = { __ModuleLoader__: { load(definition) { captured = definition } } }
   globalThis.fetch = async url => {
@@ -95,24 +97,31 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     assert.deepEqual(registered.map(r => r.definition.name), injectedSlots)
     const comp = name => registered.find(r => r.definition.name === name).component
 
-    // --- sidebar chip ---
-    const chip = comp('sidebar.footer.action')
-    const firstChip = chip()
-    assert.equal(firstChip.type, 'button')
-    assert.equal(firstChip.children[0], '今日 …')
+    // --- sidebar card: balance + today + peak progress ---
+    const card = comp('sidebar.footer.action')
+    const firstCard = card()
+    assert.equal(firstCard.type, 'div')
+    assert.match(textOf(firstCard), /余额/)
+    assert.match(textOf(firstCard), /今日/)
     await new Promise(resolve => setTimeout(resolve, 10))
-    const readyChip = chip()
-    assert.equal(readyChip.children[0], '今日 ¥0.2398')
-    assert.equal(readyChip.props['data-state'], 'ready')
-    assert.match(readyChip.props.title, /3 次调用/)
+    const readyCard = card()
+    const cardText = textOf(readyCard)
+    assert.match(cardText, /余额¥46\.84/)
+    assert.match(cardText, /今日¥0\.2398/)
+    assert.match(cardText, /平价 · 30 分钟后进入高峰/)
+    assert.equal(readyCard.props['data-phase'], 'offPeak')
+    assert.match(readyCard.props.title, /3 次调用/)
+    const bar = findElement(readyCard, n => n.props && n.props.className === 'dcl-peakbar')
+    assert.ok(bar)
+    assert.equal(bar.children[0].props.style.width, '75.0%') // 90 of 120 minutes into the off-peak phase
 
     // --- dialog opens on chip click ---
-    readyChip.props.onClick()
+    readyCard.props.onClick()
     const dialog = comp('shell.overlay')
     const tree = dialog()
     const allText = textOf(tree)
     assert.match(allText, /DSH Cost Lite · 费用账本/)
-    assert.match(allText, /¥\.2398|¥0\.2398/)
+    assert.match(allText, /¥0\.2398/)
     assert.match(allText, /按模型/)
     assert.match(allText, /deepseek-flash/)
     assert.match(allText, /当前计价：平价/)

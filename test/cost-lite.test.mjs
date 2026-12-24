@@ -22,7 +22,7 @@ import {
   summarize,
 } from '../lib/store.js'
 import { formatSummary } from '../lib/format.js'
-import { accountCall, apply, REPORT_ROUTE, TURN_ROUTE } from '../index.js'
+import { accountCall, apply, REPORT_ROUTE, TURN_ROUTE, BALANCE_ROUTE } from '../index.js'
 
 const USAGE = { inputTokens: 217666, outputTokens: 53589, cacheReadTokens: 3950720 }
 const OFFPEAK = Date.parse('2026-12-24T05:00:00Z') // Beijing 13:00, Thursday
@@ -150,11 +150,13 @@ test('peakInfo reports phase, next switch and weekend off-peak', () => {
   assert.equal(off.phase, 'offPeak')
   assert.equal(off.nextPhase, 'peak')
   assert.equal(off.nextChangeAt, Date.parse('2026-12-24T06:00:00Z')) // Beijing 14:00
+  assert.equal(off.prevChangeAt, Date.parse('2026-12-24T04:00:00Z')) // Beijing 12:00
 
   const peak = peakInfo(PEAK)
   assert.equal(peak.phase, 'peak')
   assert.equal(peak.nextPhase, 'offPeak')
   assert.equal(peak.nextChangeAt, Date.parse('2026-12-24T04:00:00Z')) // Beijing 12:00
+  assert.equal(peak.prevChangeAt, Date.parse('2026-12-24T01:00:00Z')) // Beijing 09:00
 
   const saturday = peakInfo(Date.parse('2026-12-26T02:00:00Z'))
   assert.equal(saturday.phase, 'offPeak')
@@ -163,7 +165,7 @@ test('peakInfo reports phase, next switch and weekend off-peak', () => {
   assert.equal(saturday.nextPhase, 'peak')
 
   assert.deepEqual(peakInfo(OFFPEAK, { peakEnabled: false }), {
-    enabled: false, phase: 'offPeak', weekend: false, holiday: false, nextChangeAt: null, nextPhase: null,
+    enabled: false, phase: 'offPeak', weekend: false, holiday: false, prevChangeAt: null, nextChangeAt: null, nextPhase: null,
   })
 })
 
@@ -260,6 +262,20 @@ function makeCtx() {
           effect(fn) { fn() },
         })
       }
+    },
+    get(name) {
+      if (name === 'deepseekAccount') {
+        return {
+          async getBalance() {
+            return {
+              status: 'ready',
+              value: [{ currency: 'CNY', balance: '46.84' }],
+              bonusWallets: [{ currency: 'CNY', balance: '0.10' }],
+            }
+          },
+        }
+      }
+      return undefined
     },
   }
   return { ctx, handlers, getTool: () => tool, getRoute: (path = REPORT_ROUTE) => routes.get(path) }
@@ -444,6 +460,39 @@ test('apply: turn number is captured from step events and TURN_ROUTE filters by 
   } finally {
     if (prev === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prev
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('apply: BALANCE_ROUTE reads the DeepSeek account wallet through the host service', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
+  const prev = process.env.DSH_HOME
+  const prevKey = process.env.DEEPSEEK_API_KEY
+  process.env.DSH_HOME = home
+  delete process.env.DEEPSEEK_API_KEY
+  try {
+    const { ctx, getRoute } = makeCtx()
+    apply(ctx)
+    const route = getRoute(BALANCE_ROUTE)
+    assert.equal(typeof route.handler, 'function')
+    let status = 0
+    let body = ''
+    await new Promise(resolve => {
+      route.handler({ method: 'GET', url: `${BALANCE_ROUTE}?refresh=0` }, { writeHead(code) { status = code }, end(text) { body = text; resolve() } })
+    })
+    assert.equal(status, 200)
+    const json = JSON.parse(body)
+    assert.equal(json.ok, true)
+    assert.equal(json.balance.currency, 'CNY')
+    near(json.balance.totalBalance, 46.94)
+    near(json.balance.toppedUpBalance, 46.84)
+    near(json.balance.grantedBalance, 0.1)
+    assert.equal(json.balance.source, 'account')
+  } finally {
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
+    if (prevKey === undefined) delete process.env.DEEPSEEK_API_KEY
+    else process.env.DEEPSEEK_API_KEY = prevKey
     rmSync(home, { recursive: true, force: true })
   }
 })

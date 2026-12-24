@@ -32,7 +32,85 @@ export const inject = ['tools']
 
 export const REPORT_ROUTE = '/dsh-cost-lite/report'
 export const TURN_ROUTE = '/dsh-cost-lite/turn'
+export const BALANCE_ROUTE = '/dsh-cost-lite/balance'
 const streamDepth = new AsyncLocalStorage()
+
+function walletList(list) {
+  if (!Array.isArray(list)) return []
+  const out = []
+  for (const entry of list) {
+    if (!entry || typeof entry !== 'object') continue
+    const currency = String(entry.currency ?? '').toUpperCase()
+    if (currency !== 'CNY' && currency !== 'USD') continue
+    const raw = typeof entry.balance === 'string' ? entry.balance.trim() : String(entry.balance ?? '')
+    const amount = Number(raw)
+    if (!raw || !Number.isFinite(amount)) continue
+    out.push({ currency, amount })
+  }
+  return out
+}
+
+function normalizeAccountBalance(details) {
+  if (!details || details.status !== 'ready') return null
+  const normal = walletList(details.value)
+  const bonus = walletList(details.bonusWallets)
+  if (!normal.length && !bonus.length) return null
+  const totals = new Map()
+  for (const wallet of [...normal, ...bonus]) totals.set(wallet.currency, (totals.get(wallet.currency) ?? 0) + wallet.amount)
+  const currency = totals.has('CNY') ? 'CNY' : (totals.has('USD') ? 'USD' : null)
+  if (!currency) return null
+  const sum = list => list.filter(w => w.currency === currency).reduce((acc, w) => acc + w.amount, 0)
+  const toppedUpBalance = sum(normal)
+  const grantedBalance = sum(bonus)
+  return { currency, totalBalance: toppedUpBalance + grantedBalance, grantedBalance, toppedUpBalance }
+}
+
+function normalizeApiBalance(data) {
+  const infos = Array.isArray(data?.balance_infos) ? data.balance_infos : []
+  const pick = infos.find(i => String(i.currency).toUpperCase() === 'CNY') ?? infos[0]
+  if (!pick) return null
+  const num = value => { const n = Number(value); return Number.isFinite(n) ? n : 0 }
+  return {
+    currency: String(pick.currency || '').toUpperCase(),
+    totalBalance: num(pick.total_balance),
+    grantedBalance: num(pick.granted_balance),
+    toppedUpBalance: num(pick.topped_up_balance),
+  }
+}
+
+/**
+ * Read the DeepSeek wallet balance without touching tokens directly:
+ * first the signed-in host account service (same wallet as Settings → Account),
+ * then an ambient DEEPSEEK_API_KEY against the official open-platform endpoint.
+ */
+async function queryHostBalance(ctx) {
+  const account = ctx.get?.('deepseekAccount')
+  if (account && typeof account.getBalance === 'function') {
+    try {
+      const details = await account.getBalance({
+        version: '', locale: 'zh',
+        timezoneOffsetSeconds: -new Date().getTimezoneOffset() * 60,
+      })
+      const normalized = normalizeAccountBalance(details)
+      if (normalized) return { ...normalized, source: 'account' }
+    } catch { /* fall through to the API-key path */ }
+  }
+  const key = String(process.env.DEEPSEEK_API_KEY ?? '').trim()
+  if (key) {
+    try {
+      const response = await fetch('https://api.deepseek.com/user/balance', {
+        headers: { authorization: `Bearer ${key}` },
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+      })
+      if (response.ok) {
+        const normalized = normalizeApiBalance(await response.json())
+        if (normalized) return { ...normalized, source: 'api-key' }
+      }
+    } catch { /* report as unavailable below */ }
+  }
+  throw new Error('余额不可用：未登录 DeepSeek 账号，也未配置 DEEPSEEK_API_KEY')
+}
 
 function responseModelOfReplayState(replayState) {
   const value = replayState?.response?.responseModel
@@ -224,6 +302,28 @@ export function apply(ctx, _config) {
     })
   }
 
+  // Balance is polled by the sidebar card at most once a minute.
+  let balanceCache = null
+  let balanceInFlight = null
+  const getBalancePayload = async force => {
+    if (!force && balanceCache && Date.now() - balanceCache.at < 60_000) return balanceCache.value
+    if (!balanceInFlight) {
+      balanceInFlight = (async () => {
+        try {
+          const balance = await queryHostBalance(ctx)
+          const value = { balance }
+          balanceCache = { at: Date.now(), value }
+          return value
+        } catch (error) {
+          return { balance: null, error: String(error?.message ?? error) }
+        } finally {
+          balanceInFlight = null
+        }
+      })()
+    }
+    return balanceInFlight
+  }
+
   // 1) Model-facing tool.
   if (ctx.tools && typeof ctx.tools.register === 'function') {
     ctx.tools.register({
@@ -269,7 +369,7 @@ export function apply(ctx, _config) {
         kind: 'exact',
         path,
         auth: 'required',
-        handler: (req, res) => {
+        handler: async (req, res) => {
           if (req.method !== 'GET') {
             res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', allow: 'GET' })
             res.end(JSON.stringify({ ok: false, error: 'method not allowed' }))
@@ -277,7 +377,7 @@ export function apply(ctx, _config) {
           }
           try {
             const url = new URL(req.url ?? path, 'http://localhost')
-            const result = resolve(url)
+            const result = await resolve(url)
             if (result && result.__status) {
               writeJson(res, result.__status, { ok: false, error: result.error })
               return
@@ -303,6 +403,11 @@ export function apply(ctx, _config) {
         return { __status: 400, error: 'sessionId and a non-negative integer turn are required' }
       }
       return report({ period: 'total', sessionId, turn })
+    })
+
+    registerRoute(BALANCE_ROUTE, async url => {
+      const payload = await getBalancePayload(url.searchParams.get('refresh') === '1')
+      return payload.balance ? { balance: payload.balance } : { balance: null, error: payload.error }
     })
   })
 }
