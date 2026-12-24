@@ -1,6 +1,6 @@
 # dsh-cost-lite
 
-A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.10.6. Both the sidebar card and the stats dialog adopt Filling-style glass: dark uses F2 (navy translucent, blur 30px, thin cool-gray border, subtle inner highlight), light uses F3 (near-white frosted glass, 24px blur, dark text). Clearer liquid-glass card with lower body opacity, stronger backdrop blur and layered specular highlights. Money values tween smoothly between refreshes instead of snapping. The dialog header (and close button) stays pinned while the body scrolls. Official API and third-party channels are reported separately (byChannel).
+A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.11.0. Sidebar card and stats dialog now use DSH theme tokens exclusively (alias backgrounds, borders, labels, interactive and state colors), so both light and dark modes follow the host theme automatically. Clearer liquid-glass card with lower body opacity, stronger backdrop blur and layered specular highlights. Money values tween smoothly between refreshes instead of snapping. The dialog header (and close button) stays pinned while the body scrolls. Official API and third-party channels are reported separately (byChannel).
 
 Both the sidebar card and the stats dialog adapt to DSH light theme (frosted white glass with dark text).
 

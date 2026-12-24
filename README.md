@@ -10,7 +10,7 @@
 - 每次调用一行 JSON，随时可以用 `grep`/`jq` 审计
 - 内置 DeepSeek 官方 CNY 峰谷价表 + 可选单价覆盖
 
-> 状态：**v0.10.6 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
+> 状态：**v0.11.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
 
 ---
 
@@ -100,9 +100,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-cost-lite
 - **侧栏底部卡片**：三行数字 `余额 ¥44.08` / `本机今日 ¥2.0407`（本机 DSH 账本估算）/ `官方今日 ¥6.30 ↗`（平台账号全量），下面一条峰谷进度条和 `平价 · 21 分钟后进入高峰`（高峰时整条变橙色；周末/节假日标注全天平价）。「官方今日」是链接，点击直接打开 `https://platform.deepseek.com/usage`；点卡片其它区域打开明细弹窗。
 - **点击卡片打开明细弹窗**：
   - 今日 / 近 7 天 / 全部 三个页签；
-  - **Filling 风格玻璃（v0.10.5 侧栏 / v0.10.6 统计弹窗统一，暗色 F2 / 浅色 F3）**：参考 filling.initzo.com 的玻璃 token——克制、无噪点、无折射、无彩色氛围光。暗色用 F2：`rgba(10,22,38,.31)` 深蓝黑半透明底 + `blur(30px) saturate(1.18)` + `rgba(148,163,184,.24)` 细边 + 顶部 10% 白内高光 + 轻外阴影，文字 `#f1f5f9` / 标签 `#a8b4c4` / 链接 `#93c5fd`，胶囊深色底、峰谷条用淡灰轨道；浅色用 F3（网站浅色原味）：`rgba(255,255,255,.72)` 近白磨砂 + `blur(24px) saturate(1.12)` + 冷灰细边 + 白色内高光 + 极轻阴影，深色文字、`#2563eb` 链接。
-  - **统计弹窗统一（v0.10.6）**：弹窗改为 Filling 同语言——暗色 `rgba(8,18,32,.82)` 深蓝黑玻璃底 + `blur(30px) saturate(1.18)` + 冷灰细边/顶部内高光/深阴影；浅色 `rgba(255,255,255,.86)` 近白磨砂 + `blur(24px) saturate(1.12)` + 冷灰边/极轻阴影。去掉了原来的蓝紫渐变/极光背景，金额改为平面白/墨色粗体，页签改为胶囊 chip，关闭按钮改为圆形；内部分区卡、渠道卡、按模型条、图例、坐标轴、页签、警告卡与按钮全部按 F2/F3 配色统一；标题栏仍固定在顶部、仅内容区滚动。
 
+  - **跟随 DSH 主题 token（v0.11.0）**：侧栏卡片与统计弹窗全部改用 DSH 自身的 alias / 状态 token —— `--dsw-alias-bg-layer-1/2`、`--dsw-alias-bg-module-platform`、`--dsw-alias-border-l1/l2/l3`、`--dsw-alias-label-primary/secondary/tertiary`、`--dsw-alias-interactive-bg-hover/active`、`--dsw-alias-state-business-primary/warn-primary/success-primary/error-primary`、`--dsw-alias-bg-mask-1`、`--dsw-static-blue-400`、`--dsw-static-violet-400`，由 `body[data-ds-dark-theme]` 自动切换，不再硬编码蓝黑色调/纯白或写浅色专用覆盖。暗色下卡片为 DSH 中性灰玻璃（bg-layer-2→bg-layer-1 半透明 + border-l2 + 顶部内高光 + `blur(24px) saturate(1.12)`），浅色下自动变近白磨砂 + 深色文字；峰谷胶囊/链接/进度条使用 DSH 蓝与琥珀，弹窗卡、内部分区卡、渠道卡、图表渐变、环形图、图例和按钮全部跟随主题 token。
   - **数值平滑过渡**：侧栏「余额 / 本机今日 / 官方今日」和弹窗大号金额用 rAF 缓动补间（约 0.6s，三次缓出）从旧值滚动到新值，首次加载直接显示目标值不闪动；峰谷胶囊颜色、进度条宽度与配色带 CSS transition；支持 `prefers-reduced-motion` 关闭文字淡入动画。
   - **固定标题栏**：关闭按钮所在的头部固定在弹窗顶部不随内容滚动，仅下方内容区滚动；
   - **玻璃化重设计**：深蓝液态玻璃弹窗（半透明渐变 + 背景模糊 + 极光氛围光），顶部品牌冰柱标、大号渐变金额、分段胶囊页签、毛玻璃内容卡；
