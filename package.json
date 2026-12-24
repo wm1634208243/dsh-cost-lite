@@ -1,14 +1,17 @@
 {
   "name": "dsh-cost-lite",
-  "version": "0.1.0",
-  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：按 DeepSeek 官方人民币峰谷价估算每次调用成本，提供 cost_lite_report 工具、只读 HTTP 路由与独立 CLI。零第三方依赖、无网络访问。",
+  "version": "0.1.1",
+  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：按 DeepSeek 官方人民币峰谷价估算每次调用成本，提供侧栏「今日费用」小徽标、cost_lite_report 工具、只读 HTTP 路由与独立 CLI。零第三方依赖、无网络访问。",
   "type": "module",
   "main": "index.js",
+  "icon": "./icon.svg",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./lib/pricing.js": "./lib/pricing.js",
     "./lib/store.js": "./lib/store.js",
     "./lib/format.js": "./lib/format.js",
+    "./icon": "./icon.svg",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -16,6 +19,8 @@
   },
   "files": [
     "index.js",
+    "client.js",
+    "icon.svg",
     "lib/",
     "bin/",
     "test/",
@@ -45,11 +50,25 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     },
+    "client": {
+      "platform": "web",
+      "immediately": true
+    },
     "compatibility": {
       "dsh": "*",
       "dshReleases": {
         "0.3.0-rc.5": "compatible"
       }
     }
+  },
+  "dshhub": {
+    "schemaVersion": 1,
+    "displayName": "dsh-cost-lite",
+    "summary": "DeepSeek Harness 轻量费用账本：官方人民币峰谷价估算、逐次调用 JSONL 账本、侧栏今日费用徽标、cost_lite_report 工具、只读 HTTP 路由与 CLI。",
+    "categories": ["费用", "Web UI", "观测"],
+    "surfaces": ["host", "web"],
+    "capabilities": { "provides": ["service:cost-lite"] },
+    "compatibility": { "dsh": "*", "node": ">=20" },
+    "permissions": { "network": [] }
   }
 }
