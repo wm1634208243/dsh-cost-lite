@@ -1,6 +1,6 @@
 # dsh-cost-lite
 
-A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.10.3. Clearer liquid-glass card with lower body opacity, stronger backdrop blur and layered specular highlights. Money values tween smoothly between refreshes instead of snapping. The dialog header (and close button) stays pinned while the body scrolls. Official API and third-party channels are reported separately (byChannel).
+A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.10.4. Sidebar card uses the chosen Soft Frost (F) matte frosted-glass style with fine noise grain and restrained sheen. Clearer liquid-glass card with lower body opacity, stronger backdrop blur and layered specular highlights. Money values tween smoothly between refreshes instead of snapping. The dialog header (and close button) stays pinned while the body scrolls. Official API and third-party channels are reported separately (byChannel).
 
 Both the sidebar card and the stats dialog adapt to DSH light theme (frosted white glass with dark text).
 
