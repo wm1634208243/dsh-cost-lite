@@ -28,19 +28,31 @@ window.__ModuleLoader__.load({
 .dcl-chip:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
 .dcl-chip:focus-visible{outline:2px solid var(--dsw-alias-border-focus,currentColor);outline-offset:1px}
 .dcl-chip[data-state="error"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
-.dcl-side{flex:1 1 100%;box-sizing:border-box;width:100%;margin:0 0 4px;padding:2px 10px 6px;display:flex;flex-direction:column;gap:2px;cursor:pointer;border-radius:8px;outline:none}
-.dcl-side:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
-.dcl-side:focus-visible{outline:2px solid var(--dsw-alias-border-focus,currentColor);outline-offset:1px}
-.dcl-side-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;line-height:18px}
-.dcl-side-label{color:var(--dsw-alias-label-secondary,#888);white-space:nowrap}
-.dcl-side-value{color:var(--dsw-alias-label-primary,inherit);font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
-.dcl-peakbar{height:5px;border-radius:999px;background:var(--dsw-alias-border-subtle,rgba(127,127,127,.2));overflow:hidden;margin-top:4px}
-.dcl-peakbar > i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-accent-primary,#60a5fa);transition:width .3s ease}
-.dcl-side[data-phase="peak"] .dcl-peakbar > i{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
-.dcl-side-phase{font-size:11px;line-height:15px;color:var(--dsw-alias-accent-primary,#60a5fa);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dcl-side[data-phase="peak"] .dcl-side-phase{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
-.dcl-ext{color:var(--dsw-alias-accent-primary,#60a5fa);text-decoration:none;cursor:pointer;font-weight:500}
-.dcl-ext:hover{text-decoration:underline}
+.dcl-side{position:relative;flex:1 1 100%;box-sizing:border-box;width:100%;margin:2px 0 6px;padding:11px 12px 10px;display:flex;flex-direction:column;cursor:pointer;border-radius:16px;outline:none;overflow:hidden;isolation:isolate;color:#eef2ff;background:linear-gradient(145deg,rgba(255,255,255,.16) 0%,rgba(255,255,255,.06) 38%,rgba(255,255,255,.04) 62%,rgba(125,211,252,.09) 100%);border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 28px rgba(0,0,0,.26),0 1px 0 rgba(255,255,255,.04),inset 0 1px 0 rgba(255,255,255,.3),inset 0 -1px 0 rgba(255,255,255,.05);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+.dcl-side::before{content:"";position:absolute;inset:-30%;z-index:-1;pointer-events:none;background:radial-gradient(42% 38% at 14% 6%,rgba(129,140,248,.42),transparent 70%),radial-gradient(45% 42% at 92% 96%,rgba(45,212,191,.32),transparent 72%);filter:blur(14px)}
+.dcl-side::after{content:"";position:absolute;left:10%;right:10%;top:0;height:1px;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(255,255,255,.8),transparent);opacity:.6}
+.dcl-side:hover{transform:translateY(-1px);border-color:rgba(255,255,255,.26);box-shadow:0 14px 34px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.36),inset 0 -1px 0 rgba(255,255,255,.06)}
+.dcl-side:focus-visible{outline:2px solid var(--dsw-alias-border-focus,#93c5fd);outline-offset:2px}
+.dcl-side-brand{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
+.dcl-brand-left{display:inline-flex;align-items:center;gap:6px;min-width:0}
+.dcl-mark{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:6px;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(135deg,#6366f1,#38bdf8 55%,#2dd4bf);box-shadow:0 2px 6px rgba(56,189,248,.35),inset 0 1px 0 rgba(255,255,255,.45)}
+.dcl-brand-text{font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcl-pill{display:inline-flex;align-items:center;gap:5px;flex:none;padding:2px 7px;border-radius:999px;font-size:10px;line-height:14px;font-weight:500;color:#93c5fd;background:rgba(96,165,250,.14);border:1px solid rgba(147,197,253,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.dcl-pill[data-phase="peak"]{color:#fbbf24;background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.3)}
+.dcl-pill-dot{width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.dcl-side-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;line-height:19px}
+.dcl-side-row + .dcl-side-row{margin-top:1px}
+.dcl-side-label{color:rgba(226,232,240,.58);font-size:11.5px;letter-spacing:.01em;white-space:nowrap}
+.dcl-side-value{color:rgba(248,250,252,.94);font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap;text-shadow:0 1px 1px rgba(0,0,0,.25)}
+.dcl-row-today .dcl-side-label{color:rgba(226,232,240,.78)}
+.dcl-row-today .dcl-side-value{color:#ffffff;font-size:17px;line-height:22px;font-weight:650;letter-spacing:-.02em;text-shadow:0 0 14px rgba(125,211,252,.35)}
+.dcl-peakbar{position:relative;height:5px;border-radius:999px;margin-top:9px;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 2px rgba(0,0,0,.25);overflow:hidden}
+.dcl-peakbar > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#60a5fa,#818cf8 55%,#22d3ee);box-shadow:0 0 10px rgba(96,165,250,.65);transition:width .4s ease}
+.dcl-side[data-phase="peak"] .dcl-peakbar > i{background:linear-gradient(90deg,#fbbf24,#fb923c);box-shadow:0 0 10px rgba(251,146,60,.6)}
+.dcl-side-phase{font-size:10.5px;line-height:15px;color:rgba(191,219,254,.85);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+.dcl-side[data-phase="peak"] .dcl-side-phase{color:rgba(253,230,138,.9)}
+.dcl-ext{color:#7dd3fc;text-decoration:none;cursor:pointer;font-weight:500;font-size:11.5px;transition:color .15s ease}
+.dcl-ext:hover{color:#bae6fd;text-decoration:underline}
 .dcl-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.32));backdrop-filter:var(--dsw-mask-blur,none)}
 .dcl-card{box-sizing:border-box;display:flex;flex-direction:column;width:min(580px,100%);max-height:min(760px,calc(100vh - 48px));overflow:auto;padding:20px;border:1px solid var(--dsw-alias-border-l4,rgba(0,0,0,.16));border-radius:var(--dsw-radius-panel,16px);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.18))}
 .dcl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -358,14 +370,14 @@ window.__ModuleLoader__.load({
               const nowMs = Date.parse(value.generatedAt)
               barPct = Math.max(0, Math.min(100, (nowMs - phase.prevChangeAt) / (phase.nextChangeAt - phase.prevChangeAt) * 100))
             }
-            const parts = [phase.phase === 'peak' ? '高峰' : '平价']
+            const parts = []
             if (phase.weekend) parts.push('周末全天平价')
             else if (phase.holiday) parts.push('节假日全天平价')
             if (phase.nextChangeAt && value.generatedAt) {
               const minutes = (phase.nextChangeAt - Date.parse(value.generatedAt)) / 60000
               parts.push(`${formatDuration(minutes)}后${phase.nextPhase === 'peak' ? '进入高峰' : '回到平价'}`)
             }
-            phaseText = parts.join(' · ')
+            phaseText = parts.length ? parts.join(' · ') : (phase.phase === 'peak' ? '高峰时段' : '平价时段')
           }
           const title = value
             ? `dsh-cost-lite 今日：${value.calls} 次调用，估算 ${formatCny(value.costCny)}（CNY）。点击查看明细；仅统计本机 DSH 账本。`
@@ -383,10 +395,17 @@ window.__ModuleLoader__.load({
               if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open() }
             },
           },
+          phase ? h('div', { className: 'dcl-side-brand' },
+            h('span', { className: 'dcl-brand-left' },
+              h('span', { className: 'dcl-mark', 'aria-hidden': true }, '¥'),
+              h('span', { className: 'dcl-brand-text' }, 'Cost Lite')),
+            h('span', { className: 'dcl-pill', 'data-phase': phase.phase },
+              h('span', { className: 'dcl-pill-dot' }),
+              phase.phase === 'peak' ? '高峰' : '平价')) : null,
           h('div', { className: 'dcl-side-row' },
             h('span', { className: 'dcl-side-label' }, '余额'),
             h('span', { className: 'dcl-side-value' }, balanceText)),
-          h('div', { className: 'dcl-side-row' },
+          h('div', { className: 'dcl-side-row dcl-row-today' },
             h('span', { className: 'dcl-side-label' }, '本机今日'),
             h('span', { className: 'dcl-side-value' }, todayText)),
           h('div', { className: 'dcl-side-row' },

@@ -1,6 +1,6 @@
 # dsh-cost-lite
 
-A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.5.1.
+A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.6.0.
 
 It observes each model call's `usage` on the host `llm/stream` waterfall (with an `assistant/message` fallback), prices it with DeepSeek's official **CNY** peak/off-peak table, and appends one JSON line per call to `$DSH_HOME/storages/dsh-cost-lite/calls/<day>.jsonl`. It exposes a model tool `cost_lite_report`, a read-only authenticated route `GET /dsh-cost-lite/report`, and a terminal CLI.
 
