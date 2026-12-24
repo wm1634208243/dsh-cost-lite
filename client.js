@@ -35,7 +35,11 @@ window.__ModuleLoader__.load({
 .dcl-side:focus-visible{outline:2px solid var(--dsw-alias-border-focus,#93c5fd);outline-offset:2px}
 .dcl-side-brand{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:7px}
 .dcl-brand-left{display:inline-flex;align-items:center;gap:6px;min-width:0}
-.dcl-mark{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:6px;font-size:11px;font-weight:700;color:#fff;background:linear-gradient(135deg,#6366f1,#38bdf8 55%,#2dd4bf);box-shadow:0 2px 6px rgba(56,189,248,.35),inset 0 1px 0 rgba(255,255,255,.45)}
+.dcl-mark{display:inline-flex;align-items:flex-end;justify-content:center;gap:1.5px;box-sizing:border-box;width:20px;height:20px;padding:3.5px 3px 3px;border-radius:6.5px;background:linear-gradient(150deg,#0c2b4f 0%,#0b2440 52%,#0a3a4a 100%);border:1px solid rgba(125,211,252,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 1px 2px rgba(2,6,23,.4),0 0 10px rgba(56,189,248,.16)}
+.dcl-mark i{display:block;flex:none;width:3px;border-radius:1.5px 1.5px 1px 1px}
+.dcl-mark i:nth-child(1){height:5.5px;background:linear-gradient(180deg,#a5f3fc,#38bdf8)}
+.dcl-mark i:nth-child(2){height:8.5px;background:linear-gradient(180deg,#ddd6fe,#818cf8)}
+.dcl-mark i:nth-child(3){height:11.5px;background:linear-gradient(180deg,#99f6e4,#2dd4bf)}
 .dcl-brand-text{font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dcl-pill{display:inline-flex;align-items:center;gap:5px;flex:none;padding:2px 7px;border-radius:999px;font-size:10px;line-height:14px;font-weight:500;color:#93c5fd;background:rgba(96,165,250,.14);border:1px solid rgba(147,197,253,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
 .dcl-pill[data-phase="peak"]{color:#fbbf24;background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.3)}
@@ -397,7 +401,7 @@ window.__ModuleLoader__.load({
           },
           phase ? h('div', { className: 'dcl-side-brand' },
             h('span', { className: 'dcl-brand-left' },
-              h('span', { className: 'dcl-mark', 'aria-hidden': true }, '¥'),
+              h('span', { className: 'dcl-mark', 'aria-hidden': true }, h('i'), h('i'), h('i')),
               h('span', { className: 'dcl-brand-text' }, 'Cost Lite')),
             h('span', { className: 'dcl-pill', 'data-phase': phase.phase },
               h('span', { className: 'dcl-pill-dot' }),

@@ -1,6 +1,6 @@
 {
   "name": "dsh-cost-lite",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：侧栏 macOS 玻璃风格卡片显示官方余额、今日估算费用、官方今日消费（可一键跳转官方用量页）与峰谷进度条；明细弹窗含本机估算与官方平台用量对账；每轮/本会话费用；轮询间隔可配；cost_lite_report 工具、只读 HTTP 路由与 CLI。",
   "type": "module",
   "main": "index.js",
