@@ -3,11 +3,13 @@
 一个**轻量、可审计**的 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai) 费用账本插件。它只做一件事：把宿主上报的每次模型调用用量，按 DeepSeek 官方人民币峰谷价换算成费用，追加写进本机账本，并提供一个模型工具、一个只读 HTTP 路由和一个独立 CLI 来查账。
 
 - 零第三方依赖、无网络访问、不读取对话正文/工具参数
-- 侧栏底部一个「今日 ¥0.xxxx」小徽标（点击或每 30 秒刷新），另有模型工具 / HTTP / CLI 三种查账方式
+- 侧栏底部「今日 ¥0.xxxx」小徽标 → 点击打开明细弹窗（今日/近 7 天、Token 构成、按模型拆分、按天趋势、峰谷状态与倒计时）
+- 每条助手回复下方显示「本轮 ¥x · N 次调用」；输入区底部显示「本会话 ¥x · N 次」
+- 模型工具 `cost_lite_report` / HTTP 路由 / CLI 三种查账方式
 - 每次调用一行 JSON，随时可以用 `grep`/`jq` 审计
 - 内置 DeepSeek 官方 CNY 峰谷价表 + 可选单价覆盖
 
-> 状态：**v0.1.1 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
+> 状态：**v0.2.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
 
 ---
 
@@ -70,8 +72,8 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-cost-lite
 1. 监听 `llm/stream` 瀑布，捕获 `usage` 块；必要时用 `session/event` 的 `assistant/message` 兜底；
 2. 往 `$DSH_HOME/storages/dsh-cost-lite/calls/YYYY-MM-DD.jsonl` 追加记录；
 3. 注册模型工具 `cost_lite_report`；
-4. 注册只读路由 `GET /dsh-cost-lite/report`（受 DSH webserver 的 `auth: 'required'` 保护）；
-5. Client 半边往 `sidebar.footer.action` 槽位注入「今日 ¥0.xxxx」小徽标，从该路由取数。
+4. 注册只读路由 `GET /dsh-cost-lite/report` 与 `GET /dsh-cost-lite/turn`（受 DSH webserver 的 `auth: 'required'` 保护）；
+5. Client 半边注入四处界面：`sidebar.footer.action` 今日费用徽标、`shell.overlay` 明细弹窗、`conversation.chat.turnTail` 每轮费用、`conversation.composer.dock` 本会话费用。
 
 ## 怎么用
 
@@ -90,20 +92,29 @@ dsh plugin --profile desktop add /absolute/path/to/dsh-cost-lite
 
 返回一份文本报告：调用次数、估算费用、各 token 桶、按模型拆分、未定价提示。
 
-### 2. 侧栏底部小徽标
+### 2. 界面
 
-安装并重启后，侧栏左下角（`临时对话` 按钮附近）会出现一个 `今日 ¥0.xxxx` 小徽标：
+安装并重启后：
 
-- 刚加载时显示 `今日 …`，取到数后显示当日估算费用；
-- 每 30 秒自动刷新一次，点击立即刷新；
-- 悬停可看到调用次数与提示；读取失败时显示 `今日 读取失败`，不会阻塞界面；
-- 只显示今日费用一个小徽标，不做余额/额度/明细面板。
+- **侧栏底部徽标**：`今日 ¥0.xxxx`。刚加载显示 `今日 …`；每 30 秒自动刷新；读取失败显示 `今日 读取失败`（保留上次成功值时不闪烁）。
+- **点击徽标打开明细弹窗**：
+  - 今日 / 近 7 天两个页签；
+  - 大号估算费用、调用次数、未定价次数；
+  - 峰谷胶囊：`当前计价：平价 · 约 56 分钟后进入高峰`（高峰时变色；周末/节假日标注全天平价）；
+  - Token 构成：未缓存输入、缓存读取、缓存写入、输出、缓存命中率；
+  - 按模型：金额、次数、token 明细、占比条、未定价提示；
+  - 按天趋势（近 7 天有多天记录时显示柱状图）；
+  - 底部显示数据更新时间与「立即刷新」；Esc、点击遮罩或 × 关闭。
+- **每轮费用**：在每条助手回复的尾部显示 `本轮 ¥x.xxxx · N 次调用`（按 `turn` 号从账本聚合）。
+- **本会话费用**：输入区底部 dock 显示 `本会话 ¥x.xxxx · N 次`，每 30 秒刷新。
+- 这些数字都只来自本机 DSH 账本；尚未接入余额、套餐额度和价格同步。
 
 ### 3. HTTP 只读接口
 
 ```
 GET /dsh-cost-lite/report?period=today
 GET /dsh-cost-lite/report?period=7d&sessionId=<id>
+GET /dsh-cost-lite/turn?sessionId=<id>&turn=<number>
 ```
 
 返回 JSON（`summary` 结构，含 `calls`、`costCny`、`usage`、`byModel`、`bySession`、`byDay`）。与 DSH 其他私有路由一样需要登录态。
@@ -195,7 +206,7 @@ $DSH_HOME/storages/dsh-cost-lite/
 - **是估算，不是账单**：平台账单还取决于官方是否调价、账号级其他消费、其他客户端/机器、结算延迟等；本插件只管本机 DSH 在加载期间观察到的调用。
 - **内置价表是静态快照**：DeepSeek 调价后需要更新 `lib/pricing.js` 或写 `config.json` 覆盖。`priceVersion` 会随记录保存。
 - **只支持 DeepSeek 官方 CNY 价**：非 `deepseek` provider 或未知模型记为未定价（token 保留、费用 0）。
-- **UI 只有一个侧栏底部的今日费用小徽标**：没有余额、套餐额度、逐模型面板；明细走工具 / HTTP / CLI。
+- **UI 有今日徽标、明细弹窗、每轮与本会话费用**；还没有余额、套餐额度/用量、输入框下方完整费用行、预算、多语言切换与图表库级别的可视化。
 - **没有跨进程锁**：假设单个 DSH 宿主进程写入；多进程同时写同一账本未验证。
 - **嵌套包装路由去重是尽力而为**：用 `AsyncLocalStorage` 标记嵌套 `llm/stream`；若未来出现一次 pull 扇出多条上游流的包装路由，可能漏记或重复，需要按实际路由验证。
 - **宿主机契约**：按 DSH 0.3.0-rc.5 的 `llm/stream` 瀑布、`session/event`、`tools.register`、`webServer.register` 接口实现；仓库内测试用 mock ctx 覆盖了这四类交互，**尚未在真实 DSH 桌面进程里加载回归**——首次安装后请用一条真实对话核对账本数字是否出现。
@@ -205,20 +216,20 @@ $DSH_HOME/storages/dsh-cost-lite/
 
 ```sh
 node --test test/*.test.mjs
-# 16 tests: 计价公式、峰谷/周末/节假日、历史档期、Pro、别名、未定价、
-#           覆盖配置、账本聚合、格式化、插件流钩子、HTTP 路由、兜底去重、
-#           client.js 侧栏徽标烟测
+# 19 tests: 计价公式、峰谷/周末/节假日、历史档期、Pro、别名、未定价、
+#           覆盖配置、账本聚合、峰谷信息、按轮过滤、格式化、插件流钩子、
+#           HTTP 路由（report/turn）、兜底去重、client.js 四个槽位烟测
 ```
 
 目录：
 
 ```
 index.js              宿主插件入口（llm/stream 钩子、兜底、工具、路由）
-client.js             浏览器半边：侧栏底部「今日费用」小徽标
+client.js             浏览器半边：侧栏徽标、明细弹窗、每轮费用、本会话费用
 icon.svg              插件图标（package.json 的 icon / exports['./icon']）
 lib/pricing.js        内置价表与估算公式
 lib/store.js          追加写账本与聚合
-lib/format.js         文本报告
+lib/format.js         文本报告（含当前峰谷状态）
 bin/report.mjs        终端报表 CLI
 test/cost-lite.test.mjs
 ```

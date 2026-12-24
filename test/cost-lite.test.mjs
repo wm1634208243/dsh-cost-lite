@@ -11,6 +11,7 @@ import {
   normalizeModelName,
   normalizeUsage,
   PRICE_VERSION,
+  peakInfo,
 } from '../lib/pricing.js'
 import {
   addDays,
@@ -21,7 +22,7 @@ import {
   summarize,
 } from '../lib/store.js'
 import { formatSummary } from '../lib/format.js'
-import { accountCall, apply, REPORT_ROUTE } from '../index.js'
+import { accountCall, apply, REPORT_ROUTE, TURN_ROUTE } from '../index.js'
 
 const USAGE = { inputTokens: 217666, outputTokens: 53589, cacheReadTokens: 3950720 }
 const OFFPEAK = Date.parse('2026-12-24T05:00:00Z') // Beijing 13:00, Thursday
@@ -143,6 +144,49 @@ test('peakEnabled=false and per-model overrides', () => {
   near(explicitPeak.costCny, 1.0)
 })
 
+test('peakInfo reports phase, next switch and weekend off-peak', () => {
+  const off = peakInfo(OFFPEAK)
+  assert.equal(off.enabled, true)
+  assert.equal(off.phase, 'offPeak')
+  assert.equal(off.nextPhase, 'peak')
+  assert.equal(off.nextChangeAt, Date.parse('2026-12-24T06:00:00Z')) // Beijing 14:00
+
+  const peak = peakInfo(PEAK)
+  assert.equal(peak.phase, 'peak')
+  assert.equal(peak.nextPhase, 'offPeak')
+  assert.equal(peak.nextChangeAt, Date.parse('2026-12-24T04:00:00Z')) // Beijing 12:00
+
+  const saturday = peakInfo(Date.parse('2026-12-26T02:00:00Z'))
+  assert.equal(saturday.phase, 'offPeak')
+  assert.equal(saturday.weekend, true)
+  assert.equal(saturday.nextChangeAt, Date.parse('2026-12-28T01:00:00Z')) // Monday 09:00 Beijing
+  assert.equal(saturday.nextPhase, 'peak')
+
+  assert.deepEqual(peakInfo(OFFPEAK, { peakEnabled: false }), {
+    enabled: false, phase: 'offPeak', weekend: false, holiday: false, nextChangeAt: null, nextPhase: null,
+  })
+})
+
+test('summarize includes peak state and filters by turn number', () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
+  try {
+    const paths = resolvePaths({ DSH_HOME: home })
+    const pricing = { peakEnabled: true, models: {} }
+    accountCall({ paths, pricing, usage: USAGE, meta: { model: 'deepseek-flash', provider: 'deepseek-account', sessionId: 's1', turn: 1, step: 1, atMs: OFFPEAK } })
+    accountCall({ paths, pricing, usage: { inputTokens: 1_000_000 }, meta: { model: 'deepseek-flash', provider: 'deepseek-account', sessionId: 's1', turn: 2, step: 1, atMs: OFFPEAK } })
+    const calls = readCalls(paths)
+    const all = summarize(calls, { period: 'total', now: OFFPEAK, sessionId: 's1' })
+    assert.equal(all.calls, 2)
+    assert.equal(all.peak.phase, 'offPeak')
+    const turn2 = summarize(calls, { period: 'total', now: OFFPEAK, sessionId: 's1', turn: 2 })
+    assert.equal(turn2.calls, 1)
+    assert.equal(turn2.turn, 2)
+    near(turn2.costCny, 1.0)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('append-only store: day files, filtering and aggregation', () => {
   const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
   try {
@@ -204,21 +248,21 @@ test('formatSummary renders money, tokens and unpriced warning', () => {
 
 function makeCtx() {
   const handlers = new Map()
+  const routes = new Map()
   let tool = null
-  let route = null
   const ctx = {
     on(event, fn) { handlers.set(event, fn) },
     tools: { register(t) { tool = t } },
     inject(names, cb) {
       if (names.includes('webServer')) {
         cb({
-          webServer: { register(r) { route = r; return () => {} } },
+          webServer: { register(r) { routes.set(r.path, r); return () => {} } },
           effect(fn) { fn() },
         })
       }
     },
   }
-  return { ctx, handlers, getTool: () => tool, getRoute: () => route }
+  return { ctx, handlers, getTool: () => tool, getRoute: (path = REPORT_ROUTE) => routes.get(path) }
 }
 
 test('apply: llm/stream usage is priced, written, and reported by tool + HTTP route', async () => {
@@ -346,6 +390,57 @@ test('apply: a step already billed by the stream is not billed again by assistan
 
     const calls = readCalls(resolvePaths({ DSH_HOME: home }))
     assert.equal(calls.length, 1)
+  } finally {
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('apply: turn number is captured from step events and TURN_ROUTE filters by turn', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
+  const prev = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    const { ctx, handlers, getRoute } = makeCtx()
+    apply(ctx)
+    const stream = handlers.get('llm/stream')
+    const sessionEvent = handlers.get('session/event')
+    const session = { id: 'sess-t' }
+    const now = Date.now()
+    sessionEvent(session, { type: 'step/start', data: { turn: 3, step: 1 }, time: now - 500 })
+    const source = () => (async function* () {
+      yield { type: 'usage', usage: USAGE }
+      yield { type: 'finish' }
+    })()
+    for await (const _ of stream({ model: 'deepseek-flash', provider: 'deepseek-account', sessionId: 'sess-t' }, source)) { /* drain */ }
+
+    const calls = readCalls(resolvePaths({ DSH_HOME: home }))
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].turn, 3)
+    assert.equal(calls[0].step, 1)
+
+    const route = getRoute(TURN_ROUTE)
+    assert.equal(typeof route.handler, 'function')
+    const respond = async url => {
+      let status = 0
+      let body = ''
+      await new Promise(resolve => {
+        route.handler({ method: 'GET', url }, { writeHead(code) { status = code }, end(text) { body = text; resolve() } })
+      })
+      return { status, json: JSON.parse(body) }
+    }
+    const ok = await respond(`${TURN_ROUTE}?sessionId=sess-t&turn=3`)
+    assert.equal(ok.status, 200)
+    assert.equal(ok.json.ok, true)
+    assert.equal(ok.json.calls, 1)
+    near(ok.json.costCny, 0.5110364)
+    const none = await respond(`${TURN_ROUTE}?sessionId=sess-t&turn=4`)
+    assert.equal(none.status, 200)
+    assert.equal(none.json.calls, 0)
+    const bad = await respond(`${TURN_ROUTE}?sessionId=sess-t&turn=abc`)
+    assert.equal(bad.status, 400)
+    assert.equal(bad.json.ok, false)
   } finally {
     if (prev === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prev

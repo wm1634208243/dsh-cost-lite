@@ -31,6 +31,7 @@ export const name = 'dsh-cost-lite'
 export const inject = ['tools']
 
 export const REPORT_ROUTE = '/dsh-cost-lite/report'
+export const TURN_ROUTE = '/dsh-cost-lite/turn'
 const streamDepth = new AsyncLocalStorage()
 
 function responseModelOfReplayState(replayState) {
@@ -116,7 +117,7 @@ export function apply(ctx, _config) {
    * Wrap the llm/stream waterfall. Usage is captured from the stream's `usage`
    * chunk; a nested wrapper-route stream is passed through without double billing.
    */
-  const billStream = (options, next, onSettled) => {
+  const billStream = (options, next, onSettled, activeStep) => {
     const downstream = next()
     if (streamDepth.getStore() !== undefined) {
       try { onSettled?.(true) } catch {}
@@ -157,6 +158,8 @@ export function apply(ctx, _config) {
             sessionId: options?.sessionId,
             atMs: startedAt,
             responseModel: responseModel || undefined,
+            turn: activeStep?.turn,
+            step: activeStep?.step,
           })
         }
         try { onSettled?.(handled) } catch {}
@@ -174,7 +177,7 @@ export function apply(ctx, _config) {
       if (!step) return
       step.pending -= 1
       if (handled) step.handled = true
-    })
+    }, step)
   }, { global: true, prepend: true })
 
   ctx.on('session/event', (session, event) => {
@@ -213,7 +216,12 @@ export function apply(ctx, _config) {
   const report = args => {
     const period = ['today', '7d', 'total'].includes(args?.period) ? args.period : 'today'
     const sessionId = typeof args?.sessionId === 'string' && args.sessionId.trim() ? args.sessionId.trim() : null
-    return summarize(readCalls(paths), { period, sessionId })
+    const turn = Number.isInteger(args?.turn) && args.turn >= 0 ? args.turn : null
+    return summarize(readCalls(paths), {
+      period, sessionId, turn,
+      peakEnabled: pricing.peakEnabled,
+      holidays: pricing.holidays,
+    })
   }
 
   // 1) Model-facing tool.
@@ -249,33 +257,52 @@ export function apply(ctx, _config) {
 
   // 2) Read-only HTTP route for the rest of the UI / scripts.
   ctx.inject(['webServer'], inner => {
-    inner.effect(() => inner.webServer.register({
-      kind: 'exact',
-      path: REPORT_ROUTE,
-      auth: 'required',
-      handler: (req, res) => {
-        if (req.method !== 'GET') {
-          res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', allow: 'GET' })
-          res.end(JSON.stringify({ ok: false, error: 'method not allowed' }))
-          return
-        }
-        try {
-          const url = new URL(req.url ?? REPORT_ROUTE, 'http://localhost')
-          const args = {
-            period: url.searchParams.get('period') ?? 'today',
-            sessionId: url.searchParams.get('sessionId') ?? undefined,
+    const writeJson = (res, status, payload) => {
+      res.writeHead(status, {
+        'content-type': 'application/json; charset=utf-8',
+        'cache-control': 'no-store',
+      })
+      res.end(JSON.stringify(payload))
+    }
+    const registerRoute = (path, resolve) => {
+      inner.effect(() => inner.webServer.register({
+        kind: 'exact',
+        path,
+        auth: 'required',
+        handler: (req, res) => {
+          if (req.method !== 'GET') {
+            res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', allow: 'GET' })
+            res.end(JSON.stringify({ ok: false, error: 'method not allowed' }))
+            return
           }
-          const body = JSON.stringify({ ok: true, ...report(args) })
-          res.writeHead(200, {
-            'content-type': 'application/json; charset=utf-8',
-            'cache-control': 'no-store',
-          })
-          res.end(body)
-        } catch (error) {
-          res.writeHead(500, { 'content-type': 'application/json; charset=utf-8' })
-          res.end(JSON.stringify({ ok: false, error: String(error?.message ?? error) }))
-        }
-      },
-    }), `dsh-cost-lite: GET ${REPORT_ROUTE}`)
+          try {
+            const url = new URL(req.url ?? path, 'http://localhost')
+            const result = resolve(url)
+            if (result && result.__status) {
+              writeJson(res, result.__status, { ok: false, error: result.error })
+              return
+            }
+            writeJson(res, 200, { ok: true, ...result })
+          } catch (error) {
+            writeJson(res, 500, { ok: false, error: String(error?.message ?? error) })
+          }
+        },
+      }), `dsh-cost-lite: GET ${path}`)
+    }
+
+    registerRoute(REPORT_ROUTE, url => report({
+      period: url.searchParams.get('period') ?? 'today',
+      sessionId: url.searchParams.get('sessionId') ?? undefined,
+    }))
+
+    registerRoute(TURN_ROUTE, url => {
+      const sessionId = url.searchParams.get('sessionId') ?? ''
+      const turnText = url.searchParams.get('turn') ?? ''
+      const turn = Number(turnText)
+      if (!sessionId || !/^\d+$/.test(turnText) || !Number.isSafeInteger(turn)) {
+        return { __status: 400, error: 'sessionId and a non-negative integer turn are required' }
+      }
+      return report({ period: 'total', sessionId, turn })
+    })
   })
 }

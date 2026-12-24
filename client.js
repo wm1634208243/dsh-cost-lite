@@ -1,19 +1,70 @@
 /**
- * Browser half of dsh-cost-lite.
+ * Browser half of dsh-cost-lite (v0.2).
  *
- * One contribution: a small "今日 ¥x.xxxx" chip in `sidebar.footer.action`.
- * It reads the host's read-only route `GET /dsh-cost-lite/report?period=today`
- * on mount, every 30 s, and on click. No host package is imported; the chip
- * only uses React (provided by the Client module loader) and inline styles so
- * it does not depend on a CSS pipeline or theme-specific class names.
+ * Contributions:
+ *   - sidebar.footer.action       today-cost chip (opens the detail dialog)
+ *   - shell.overlay               detail dialog: 今日 / 近 7 天, tokens, 按模型,
+ *                                 按天趋势, 峰谷状态与倒计时
+ *   - conversation.chat.turnTail  per-turn cost line
+ *   - conversation.composer.dock  per-session cost entry
+ *
+ * Data comes only from the Host's read-only routes. React is provided by the
+ * Client module loader; no Host package is imported.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-cost-lite',
   factory(require) {
     const React = require('react')
     const h = React.createElement
-    const ENDPOINT = '/dsh-cost-lite/report?period=today'
+    const REPORT = '/dsh-cost-lite/report'
+    const TURN = '/dsh-cost-lite/turn'
     const REFRESH_MS = 30_000
+
+    const CSS = `
+.dcl-chip{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;height:32px;margin:0 8px 4px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.24));border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13px;line-height:18px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.dcl-chip:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.dcl-chip:focus-visible{outline:2px solid var(--dsw-alias-border-focus,currentColor);outline-offset:1px}
+.dcl-chip[data-state="error"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
+.dcl-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.32));backdrop-filter:var(--dsw-mask-blur,none)}
+.dcl-card{box-sizing:border-box;display:flex;flex-direction:column;width:min(580px,100%);max-height:min(760px,calc(100vh - 48px));overflow:auto;padding:20px;border:1px solid var(--dsw-alias-border-l4,rgba(0,0,0,.16));border-radius:var(--dsw-radius-panel,16px);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.18))}
+.dcl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dcl-title{margin:0;font-size:16px;line-height:24px;font-weight:600}
+.dcl-close{flex:none;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#777);font:inherit;font-size:18px;line-height:24px;cursor:pointer}
+.dcl-close:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
+.dcl-tabs{display:flex;gap:4px;margin-top:14px;padding:3px;width:max-content;border-radius:9px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12))}
+.dcl-tab{padding:4px 12px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#777);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
+.dcl-tab[data-active="true"]{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);box-shadow:0 1px 2px rgba(0,0,0,.16)}
+.dcl-total{display:flex;align-items:baseline;gap:10px;margin-top:16px;flex-wrap:wrap}
+.dcl-amount{font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.dcl-sub{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#777)}
+.dcl-peak{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:4px 10px;width:max-content;max-width:100%;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.28));border-radius:999px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,#666)}
+.dcl-peak[data-phase="peak"]{border-color:var(--dsw-alias-state-warn-primary,#d97706);color:var(--dsw-alias-state-warn-primary,#b45309)}
+.dcl-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
+.dcl-section{margin-top:16px}
+.dcl-h{margin:0 0 8px;font-size:12px;line-height:16px;font-weight:500;color:var(--dsw-alias-label-secondary,#777)}
+.dcl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.dcl-stat{min-width:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.2));border-radius:8px}
+.dcl-stat-label{font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#777)}
+.dcl-stat-value{margin-top:2px;font-size:13px;line-height:19px;font-weight:500;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.dcl-row{padding:7px 0;border-bottom:1px dashed var(--dsw-alias-border-subtle,rgba(127,127,127,.22))}
+.dcl-row:last-child{border-bottom:0}
+.dcl-row-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.dcl-row-name{min-width:0;font-size:13px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcl-row-cost{flex:none;font-size:13px;line-height:18px;font-variant-numeric:tabular-nums}
+.dcl-row-meta{margin-top:2px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#777)}
+.dcl-bar{height:4px;margin-top:5px;border-radius:999px;background:var(--dsw-alias-border-subtle,rgba(127,127,127,.18));overflow:hidden}
+.dcl-bar > i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-accent-primary,#0d9488);opacity:.85}
+.dcl-days{display:flex;align-items:flex-end;gap:10px;height:82px;padding:4px 2px 0}
+.dcl-day{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
+.dcl-daybar{width:100%;max-width:30px;min-height:2px;border-radius:4px 4px 2px 2px;background:var(--dsw-alias-accent-primary,#0d9488);opacity:.78}
+.dcl-daylabel{font-size:10px;line-height:13px;color:var(--dsw-alias-label-secondary,#888);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dcl-foot{margin-top:14px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.18));font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#888)}
+.dcl-link{padding:0;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
+.dcl-err{font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary,#c0392b)}
+.dcl-empty{padding:18px 0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#777)}
+.dcl-turn{margin-top:2px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);font-variant-numeric:tabular-nums;white-space:nowrap}
+.dcl-dock{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);font-variant-numeric:tabular-nums;white-space:nowrap}
+`
 
     function formatCny(value) {
       const n = Number(value)
@@ -21,94 +72,339 @@ window.__ModuleLoader__.load({
       return `¥${n.toFixed(n < 0.0001 ? 8 : 4)}`
     }
 
+    function formatInt(value) {
+      const n = Number(value)
+      return Number.isFinite(n) && n > 0 ? Math.round(n).toLocaleString('en-US') : '0'
+    }
+
+    function turnNumberOf(props) {
+      const t = props && props.turn
+      if (typeof t === 'number' && Number.isFinite(t)) return t
+      if (t && typeof t === 'object') {
+        const candidates = [t.turn, t.number, t.data && t.data.turn, t.start && t.start.data && t.start.data.turn, t.start && t.start.turn]
+        for (const c of candidates) if (Number.isSafeInteger(c)) return c
+      }
+      if (props && Number.isSafeInteger(props.turnNumber)) return props.turnNumber
+      return null
+    }
+
     return {
       inject: ['slots'],
 
       apply(ctx) {
-        let state = { status: 'loading', value: null, error: '' }
-        const listeners = new Set()
         let disposed = false
+        let styleElement = null
         let timer = null
-
-        const publish = next => {
-          state = next
-          for (const fn of [...listeners]) {
-            try { fn() } catch {}
-          }
+        const inFlight = new Set()
+        const listeners = new Set()
+        let state = {
+          open: false,
+          period: 'today',
+          reports: {
+            today: { status: 'idle', value: null, error: '' },
+            '7d': { status: 'idle', value: null, error: '' },
+          },
+          turns: {},
+          sessions: {},
         }
 
-        const refresh = async () => {
-          if (disposed) return
-          try {
-            const response = await fetch(ENDPOINT, { headers: { accept: 'application/json' } })
-            const body = await response.json().catch(() => null)
-            if (disposed) return
-            if (!response.ok || !body || body.ok !== true) {
-              throw new Error(body && typeof body.error === 'string' ? body.error : `HTTP ${response.status}`)
-            }
-            publish({ status: 'ready', value: body, error: '' })
-          } catch (error) {
-            if (disposed) return
-            publish({ status: 'error', value: null, error: String((error && error.message) || error) })
+        const emit = () => {
+          for (const listener of [...listeners]) {
+            try { listener() } catch {}
           }
         }
+        const setState = patch => { state = { ...state, ...patch }; emit() }
+        const subscribe = listener => { listeners.add(listener); return () => { listeners.delete(listener) } }
+        const getSnapshot = () => state
 
+        async function fetchJson(url) {
+          const response = await fetch(url, { headers: { accept: 'application/json' } })
+          let body = null
+          try { body = await response.json() } catch {}
+          if (!response.ok || !body || body.ok !== true) {
+            throw new Error(body && typeof body.error === 'string' ? body.error : `HTTP ${response.status}`)
+          }
+          return body
+        }
+
+        function loadReport(period, force = false) {
+          const key = `report:${period}`
+          if (disposed || inFlight.has(key)) return
+          const prev = state.reports[period]
+          if (!force && prev && (prev.status === 'ready' || prev.status === 'loading')) return
+          inFlight.add(key)
+          const keep = prev && prev.value ? prev.value : null
+          setState({ reports: { ...state.reports, [period]: { status: keep ? 'ready' : 'loading', value: keep, error: '' } } })
+          fetchJson(`${REPORT}?period=${encodeURIComponent(period)}`).then(value => {
+            inFlight.delete(key)
+            if (disposed) return
+            setState({ reports: { ...state.reports, [period]: { status: 'ready', value, error: '' } } })
+          }).catch(error => {
+            inFlight.delete(key)
+            if (disposed) return
+            setState({ reports: { ...state.reports, [period]: { status: 'error', value: keep, error: String((error && error.message) || error) } } })
+          })
+        }
+
+        function loadTurn(sessionId, turn, force = false) {
+          const key = `${sessionId}|${turn}`
+          const flight = `turn:${key}`
+          if (disposed || inFlight.has(flight)) return
+          const prev = state.turns[key]
+          if (!force && prev && (prev.status === 'ready' || prev.status === 'loading')) return
+          inFlight.add(flight)
+          setState({ turns: { ...state.turns, [key]: { status: prev && prev.value ? 'ready' : 'loading', value: prev && prev.value ? prev.value : null, error: '' } } })
+          fetchJson(`${TURN}?sessionId=${encodeURIComponent(sessionId)}&turn=${encodeURIComponent(String(turn))}`).then(value => {
+            inFlight.delete(flight)
+            if (disposed) return
+            setState({ turns: { ...state.turns, [key]: { status: 'ready', value, error: '' } } })
+          }).catch(error => {
+            inFlight.delete(flight)
+            if (disposed) return
+            setState({ turns: { ...state.turns, [key]: { status: 'error', value: prev && prev.value ? prev.value : null, error: String((error && error.message) || error) } } })
+          })
+        }
+
+        function loadSession(sessionId, force = false) {
+          const flight = `session:${sessionId}`
+          if (disposed || inFlight.has(flight)) return
+          const prev = state.sessions[sessionId]
+          if (!force && prev && (prev.status === 'ready' || prev.status === 'loading')) return
+          inFlight.add(flight)
+          setState({ sessions: { ...state.sessions, [sessionId]: { status: prev && prev.value ? 'ready' : 'loading', value: prev && prev.value ? prev.value : null, error: '' } } })
+          fetchJson(`${REPORT}?period=total&sessionId=${encodeURIComponent(sessionId)}`).then(value => {
+            inFlight.delete(flight)
+            if (disposed) return
+            setState({ sessions: { ...state.sessions, [sessionId]: { status: 'ready', value, error: '', at: Date.now() } } })
+          }).catch(error => {
+            inFlight.delete(flight)
+            if (disposed) return
+            setState({ sessions: { ...state.sessions, [sessionId]: { status: 'error', value: prev && prev.value ? prev.value : null, error: String((error && error.message) || error) } } })
+          })
+        }
+
+        /* ---------------- lifecycle ---------------- */
         ctx.effect(() => {
-          void refresh()
-          timer = setInterval(() => { void refresh() }, REFRESH_MS)
+          if (typeof document !== 'undefined' && document.head) {
+            styleElement = document.createElement('style')
+            styleElement.textContent = CSS
+            document.head.appendChild(styleElement)
+          }
           return () => {
             disposed = true
             if (timer !== null) clearInterval(timer)
+            if (styleElement) { try { styleElement.remove() } catch {} styleElement = null }
             listeners.clear()
+            inFlight.clear()
           }
-        }, 'dsh-cost-lite: today cost polling')
+        }, 'dsh-cost-lite: styles and lifecycle')
 
+        ctx.effect(() => {
+          const onKeyDown = event => {
+            if (event.key === 'Escape' && state.open) setState({ open: false })
+          }
+          if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            window.addEventListener('keydown', onKeyDown)
+          }
+          timer = setInterval(() => {
+            if (disposed) return
+            loadReport('today', true)
+            if (state.reports['7d'].status === 'ready') loadReport('7d', true)
+            for (const id of Object.keys(state.sessions)) loadSession(id, true)
+          }, REFRESH_MS)
+          if (timer && typeof timer.unref === 'function') timer.unref()
+          return () => {
+            if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+              window.removeEventListener('keydown', onKeyDown)
+            }
+            if (timer !== null) { clearInterval(timer); timer = null }
+          }
+        }, 'dsh-cost-lite: refresh timer')
+
+        /* ---------------- components ---------------- */
         const TodayCostChip = () => {
-          const snapshot = React.useSyncExternalStore(
-            listener => { listeners.add(listener); return () => { listeners.delete(listener) } },
-            () => state,
-            () => state,
-          )
-          const ready = snapshot.status === 'ready' && snapshot.value
+          const snap = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+          loadReport('today')
+          const rec = snap.reports.today
+          const value = rec.value
           let label = '今日 …'
-          if (ready) label = `今日 ${formatCny(snapshot.value.costCny)}`
-          else if (snapshot.status === 'error') label = '今日 读取失败'
-          const title = ready
-            ? `dsh-cost-lite 今日：${snapshot.value.calls} 次调用，估算 ${formatCny(snapshot.value.costCny)}（CNY）。点击刷新；仅统计本机 DSH 账本。`
-            : 'dsh-cost-lite：点击刷新（今日费用）'
+          let chipState = 'loading'
+          if (value) { label = `今日 ${formatCny(value.costCny)}`; chipState = 'ready' }
+          else if (rec.status === 'error') { label = '今日 读取失败'; chipState = 'error' }
+          const title = value
+            ? `dsh-cost-lite 今日：${value.calls} 次调用，估算 ${formatCny(value.costCny)}（CNY）。点击查看明细；仅统计本机 DSH 账本。`
+            : 'dsh-cost-lite：点击查看今日费用明细'
           return h('button', {
             type: 'button',
-            className: 'dsh-cost-lite-chip',
+            className: 'dcl-chip',
+            'data-state': chipState,
             title,
             'aria-label': title,
-            onClick: () => { void refresh() },
-            style: {
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '6px',
-              maxWidth: '100%',
-              padding: '4px 9px',
-              border: '1px solid var(--dsw-alias-border-subtle, rgba(128,128,128,0.28))',
-              borderRadius: '8px',
-              background: snapshot.status === 'error'
-                ? 'var(--dsw-alias-bg-warning, transparent)'
-                : 'transparent',
-              color: 'var(--dsw-alias-label-secondary, inherit)',
-              font: 'inherit',
-              fontSize: '12px',
-              lineHeight: '16px',
-              whiteSpace: 'nowrap',
-              cursor: 'pointer',
-            },
+            onClick: () => { setState({ open: true }); loadReport(state.period) },
           }, label)
         }
 
+        const peakText = peak => {
+          if (!peak || peak.enabled !== true) return null
+          let phaseText = peak.phase === 'peak' ? '高峰' : '平价'
+          if (peak.weekend) phaseText += ' · 周末全天平价'
+          else if (peak.holiday) phaseText += ' · 节假日全天平价'
+          return phaseText
+        }
+
+        const costRows = data => {
+          const entries = Object.entries((data && data.byModel) || {})
+          if (!entries.length) return [h('div', { className: 'dcl-empty', key: 'empty' }, '该周期没有按模型的记录。')]
+          const total = Number(data.costCny) || 0
+          return entries.slice(0, 8).map(([name, row], index) => {
+            const share = total > 0 ? Math.max(0, Math.min(100, (Number(row.costCny) || 0) / total * 100)) : 0
+            const unpriced = row.unpricedCalls ? ` · 未定价 ${row.unpricedCalls} 次` : ''
+            return h('div', { className: 'dcl-row', key: `${name}:${index}` },
+              h('div', { className: 'dcl-row-head' },
+                h('span', { className: 'dcl-row-name', title: name }, name),
+                h('span', { className: 'dcl-row-cost' }, `${formatCny(row.costCny)} · ${row.calls} 次`)),
+              h('div', { className: 'dcl-row-meta' }, `输入 ${formatInt(row.usage && row.usage.input)} · 缓存读 ${formatInt(row.usage && row.usage.cacheRead)} · 输出 ${formatInt(row.usage && row.usage.output)}${unpriced}`),
+              h('div', { className: 'dcl-bar' }, h('i', { style: { width: `${share.toFixed(1)}%` } })))
+          })
+        }
+
+        const dayBars = data => {
+          const entries = Object.entries((data && data.byDay) || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))
+          if (entries.length < 2) return null
+          const values = entries.map(([, row]) => Number(row.costCny) || 0)
+          const max = Math.max(...values, 0.0000001)
+          return h('div', { className: 'dcl-section' },
+            h('div', { className: 'dcl-h' }, '按天趋势'),
+            h('div', { className: 'dcl-days' }, entries.map(([day, row]) => {
+              const value = Number(row.costCny) || 0
+              const height = Math.max(2, Math.round(value / max * 54))
+              return h('div', { className: 'dcl-day', key: day, title: `${day} · ${formatCny(value)} · ${row.calls} 次` },
+                h('div', { className: 'dcl-daybar', style: { height: `${height}px` } }),
+                h('div', { className: 'dcl-daylabel' }, day.slice(5)))
+            })))
+        }
+
+        const CostDialog = () => {
+          const snap = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+          if (!snap.open) return null
+          const period = snap.period
+          if (snap.reports[period] && snap.reports[period].status === 'idle') loadReport(period)
+          const rec = snap.reports[period] || { status: 'loading', value: null, error: '' }
+          const data = rec.value
+          const close = () => setState({ open: false })
+          const children = []
+
+          children.push(h('div', { className: 'dcl-head', key: 'head' },
+            h('h2', { className: 'dcl-title' }, 'DSH Cost Lite · 费用账本'),
+            h('button', { type: 'button', className: 'dcl-close', onClick: close, 'aria-label': '关闭', title: '关闭' }, '×')))
+
+          children.push(h('div', { className: 'dcl-tabs', key: 'tabs', role: 'tablist' },
+            [['today', '今日'], ['7d', '近 7 天']].map(([p, text]) => h('button', {
+              key: p, type: 'button', role: 'tab', className: 'dcl-tab', 'data-active': period === p ? 'true' : 'false',
+              'aria-selected': period === p ? 'true' : 'false',
+              onClick: () => { setState({ period: p }); loadReport(p) },
+            }, text))))
+
+          if (!data) {
+            children.push(h('div', { className: 'dcl-empty', key: 'state' }, rec.status === 'error' ? `读取失败：${rec.error}` : '正在读取账本…'))
+          } else {
+            const unpriced = Number(data.unpricedCalls) || 0
+            children.push(h('div', { className: 'dcl-total', key: 'total' },
+              h('span', { className: 'dcl-amount' }, formatCny(data.costCny)),
+              h('span', { className: 'dcl-sub' }, `CNY · 估算费用，不等于官方账单`),
+              h('span', { className: 'dcl-sub' }, `调用 ${formatInt(data.calls)} 次${unpriced ? ` · 未定价 ${unpriced} 次` : ''}`)))
+
+            const pText = peakText(data.peak)
+            if (pText) {
+              let suffix = ''
+              if (data.peak.nextChangeAt && data.generatedAt) {
+                const minutes = Math.max(0, Math.round((data.peak.nextChangeAt - Date.parse(data.generatedAt)) / 60000))
+                suffix = ` · 约 ${minutes} 分钟后${data.peak.nextPhase === 'peak' ? '进入高峰' : '回到平价'}`
+              }
+              children.push(h('div', { className: 'dcl-peak', key: 'peak', 'data-phase': data.peak.phase },
+                h('span', { className: 'dcl-dot' }), `当前计价：${pText}${suffix}`))
+            }
+
+            const u = data.usage || {}
+            const totalIn = (Number(u.input) || 0) + (Number(u.cacheRead) || 0) + (Number(u.cacheWrite) || 0)
+            const hitRate = totalIn > 0 ? `${((Number(u.cacheRead) || 0) / totalIn * 100).toFixed(1)}%` : '—'
+            const stats = [
+              ['未缓存输入', formatInt(u.input)],
+              ['缓存读取', formatInt(u.cacheRead)],
+              ['缓存写入', formatInt(u.cacheWrite)],
+              ['输出', formatInt(u.output)],
+              ['缓存命中率', hitRate],
+            ]
+            children.push(h('div', { className: 'dcl-section', key: 'tokens' },
+              h('div', { className: 'dcl-h' }, 'Token 构成'),
+              h('div', { className: 'dcl-grid' }, stats.map(([label, value]) => h('div', { className: 'dcl-stat', key: label },
+                h('div', { className: 'dcl-stat-label' }, label),
+                h('div', { className: 'dcl-stat-value' }, value))))))
+
+            children.push(h('div', { className: 'dcl-section', key: 'models' },
+              h('div', { className: 'dcl-h' }, '按模型'),
+              ...costRows(data)))
+
+            const bars = dayBars(data)
+            if (bars) children.push(h('div', { key: 'days-wrap' }, bars))
+          }
+
+          children.push(h('div', { className: 'dcl-foot', key: 'foot' },
+            rec.status === 'error' && data ? `刷新失败：${rec.error} · 显示的是上次读取结果。` : null,
+            `数据更新于 ${data && data.generatedAt ? new Date(data.generatedAt).toLocaleTimeString() : '—'} · 只统计本机 DSH 账本中的调用，平台账号级其他消费不在此数内 · `,
+            h('button', { type: 'button', className: 'dcl-link', onClick: () => loadReport(period, true) }, '立即刷新')))
+
+          return h('div', {
+            className: 'dcl-overlay',
+            key: 'dcl-overlay',
+            onMouseDown: event => { if (event.target === event.currentTarget) close() },
+          }, h('div', { className: 'dcl-card', role: 'dialog', 'aria-modal': true, 'aria-label': 'DSH Cost Lite 费用明细' }, children))
+        }
+
+        const TurnCost = props => {
+          const snap = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+          const sessionId = props && typeof props.sessionId === 'string' && props.sessionId ? props.sessionId : null
+          const turn = turnNumberOf(props)
+          if (!sessionId || turn === null) return null
+          const key = `${sessionId}|${turn}`
+          loadTurn(sessionId, turn)
+          const rec = snap.turns[key]
+          const value = rec && rec.value
+          if (!value || !(value.calls > 0)) return null
+          const text = `本轮 ${formatCny(value.costCny)} · ${value.calls} 次调用`
+          return h('span', {
+            className: 'dcl-turn',
+            title: `dsh-cost-lite：本轮 ${value.calls} 次调用，估算 ${formatCny(value.costCny)}（CNY，仅本机 DSH 账本）`,
+          }, text)
+        }
+
+        const SessionCostDock = props => {
+          const snap = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
+          const sessionId = props && typeof props.sessionId === 'string' && props.sessionId ? props.sessionId : null
+          if (!sessionId) return null
+          loadSession(sessionId)
+          const rec = snap.sessions[sessionId]
+          const value = rec && rec.value
+          if (!value) return null
+          const text = `本会话 ${formatCny(value.costCny)} · ${value.calls} 次`
+          return h('span', {
+            className: 'dcl-dock',
+            title: `dsh-cost-lite：本会话累计 ${value.calls} 次调用，估算 ${formatCny(value.costCny)}（CNY，仅本机 DSH 账本）`,
+          }, text)
+        }
+
+        /* ---------------- slot registrations ---------------- */
         ctx.slots.inject('sidebar.footer.action', function* () {
-          yield ctx.slots.register({
-            name: 'sidebar.footer.action',
-            id: 'dsh-cost-lite-today',
-            order: 55,
-          }, TodayCostChip)
+          yield ctx.slots.register({ name: 'sidebar.footer.action', id: 'dsh-cost-lite-today', order: 55 }, TodayCostChip)
+        })
+        ctx.slots.inject('shell.overlay', function* () {
+          yield ctx.slots.register({ name: 'shell.overlay', id: 'dsh-cost-lite-dialog', order: 600 }, CostDialog)
+        })
+        ctx.slots.inject('conversation.chat.turnTail', function* () {
+          yield ctx.slots.register({ name: 'conversation.chat.turnTail', id: 'dsh-cost-lite-turn', order: 20 }, TurnCost)
+        })
+        ctx.slots.inject('conversation.composer.dock', function* () {
+          yield ctx.slots.register({ name: 'conversation.composer.dock', id: 'dsh-cost-lite-session', order: 7 }, SessionCostDock)
         })
       },
     }

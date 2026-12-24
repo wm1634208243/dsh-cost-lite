@@ -1,26 +1,75 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-test('client.js registers a sidebar footer chip and renders today cost from the host route', async () => {
+const TODAY = {
+  ok: true, period: 'today', calls: 3, unpricedCalls: 0, costCny: 0.2398,
+  generatedAt: '2026-12-24T05:30:00.000Z', today: '2026-12-24',
+  usage: { input: 100, cacheRead: 500, cacheWrite: 0, output: 200, reasoning: 0 },
+  peak: { enabled: true, phase: 'offPeak', weekend: false, holiday: false, nextChangeAt: Date.parse('2026-12-24T06:00:00Z'), nextPhase: 'peak' },
+  byModel: {
+    'deepseek-flash': { calls: 3, unpricedCalls: 0, costCny: 0.2398, usage: { input: 100, cacheRead: 500, cacheWrite: 0, output: 200, reasoning: 0 } },
+  },
+  byDay: { '2026-12-24': { calls: 3, unpricedCalls: 0, costCny: 0.2398 } },
+}
+
+const WEEK = {
+  ok: true, period: '7d', calls: 5, unpricedCalls: 1, costCny: 0.5,
+  generatedAt: '2026-12-24T05:30:00.000Z', today: '2026-12-24',
+  usage: { input: 900, cacheRead: 1500, cacheWrite: 0, output: 300, reasoning: 0 },
+  peak: { enabled: true, phase: 'offPeak', weekend: false, holiday: false, nextChangeAt: Date.parse('2026-12-24T06:00:00Z'), nextPhase: 'peak' },
+  byModel: {
+    'deepseek-flash': { calls: 4, unpricedCalls: 0, costCny: 0.5, usage: { input: 900, cacheRead: 1500, cacheWrite: 0, output: 300, reasoning: 0 } },
+    'other-model': { calls: 1, unpricedCalls: 1, costCny: 0, usage: { input: 10, cacheRead: 0, cacheWrite: 0, output: 20, reasoning: 0 } },
+  },
+  byDay: {
+    '2026-12-23': { calls: 2, unpricedCalls: 0, costCny: 0.2 },
+    '2026-12-24': { calls: 3, unpricedCalls: 1, costCny: 0.3 },
+  },
+}
+
+const SESSION = { ...TODAY, period: 'total' }
+const TURN = { ok: true, calls: 2, costCny: 0.05, unpricedCalls: 0, usage: { input: 10, cacheRead: 20, cacheWrite: 0, output: 30, reasoning: 0 } }
+
+function textOf(node) {
+  if (node === null || node === undefined || node === false) return ''
+  if (typeof node === 'string' || typeof node === 'number') return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join('')
+  return (node.children || []).map(textOf).join('')
+}
+
+function findElement(node, predicate) {
+  if (!node || typeof node !== 'object') return null
+  if (Array.isArray(node)) {
+    for (const child of node) { const hit = findElement(child, predicate); if (hit) return hit }
+    return null
+  }
+  if (predicate(node)) return node
+  for (const child of node.children || []) { const hit = findElement(child, predicate); if (hit) return hit }
+  return null
+}
+
+test('client.js registers chip + dialog + turn + composer entries and reads Host routes', async () => {
   let captured = null
   const previousWindow = globalThis.window
   const previousFetch = globalThis.fetch
+  const fetchCalls = []
+  const responses = new Map([
+    ['/dsh-cost-lite/report?period=today', TODAY],
+    ['/dsh-cost-lite/report?period=7d', WEEK],
+    ['/dsh-cost-lite/report?period=total&sessionId=sess-1', SESSION],
+    ['/dsh-cost-lite/turn?sessionId=sess-1&turn=2', TURN],
+  ])
   globalThis.window = { __ModuleLoader__: { load(definition) { captured = definition } } }
-  globalThis.fetch = async (url) => {
-    assert.equal(url, '/dsh-cost-lite/report?period=today')
-    return {
-      ok: true,
-      status: 200,
-      async json() {
-        return { ok: true, calls: 3, costCny: 0.0121, usage: { input: 1, output: 2, cacheRead: 3 } }
-      },
-    }
+  globalThis.fetch = async url => {
+    fetchCalls.push(url)
+    const body = responses.get(url)
+    if (!body) return { ok: false, status: 404, async json() { return { ok: false, error: 'not found' } } }
+    return { ok: true, status: 200, async json() { return body } }
   }
 
   try {
     await import(`../client.js?smoke=${Date.now()}`)
     assert.equal(captured?.id, 'dsh-cost-lite')
-    assert.equal(typeof captured.factory, 'function')
 
     const fakeReact = {
       createElement(type, props, ...children) { return { type, props, children } },
@@ -40,24 +89,73 @@ test('client.js registers a sidebar footer chip and renders today cost from the 
       },
     }
     plugin.apply(ctx)
-    assert.deepEqual(injectedSlots, ['sidebar.footer.action'])
-    assert.equal(registered.length, 1)
-    assert.equal(registered[0].definition.name, 'sidebar.footer.action')
-    assert.equal(registered[0].definition.id, 'dsh-cost-lite-today')
-    assert.equal(typeof registered[0].component, 'function')
+    assert.deepEqual(injectedSlots, [
+      'sidebar.footer.action', 'shell.overlay', 'conversation.chat.turnTail', 'conversation.composer.dock',
+    ])
+    assert.deepEqual(registered.map(r => r.definition.name), injectedSlots)
+    const comp = name => registered.find(r => r.definition.name === name).component
 
-    // Let the mocked fetch resolve and publish the ready state.
+    // --- sidebar chip ---
+    const chip = comp('sidebar.footer.action')
+    const firstChip = chip()
+    assert.equal(firstChip.type, 'button')
+    assert.equal(firstChip.children[0], '今日 …')
     await new Promise(resolve => setTimeout(resolve, 10))
-    const element = registered[0].component({ wide: true })
-    assert.equal(element.type, 'button')
-    assert.match(String(element.children[0]), /^今日 ¥0\.0121$/)
-    assert.match(element.props.title, /3 次调用/)
-    assert.equal(element.props['aria-label'], element.props.title)
-    assert.equal(typeof element.props.onClick, 'function')
+    const readyChip = chip()
+    assert.equal(readyChip.children[0], '今日 ¥0.2398')
+    assert.equal(readyChip.props['data-state'], 'ready')
+    assert.match(readyChip.props.title, /3 次调用/)
 
-    // Clicking triggers another fetch without throwing.
-    element.props.onClick()
+    // --- dialog opens on chip click ---
+    readyChip.props.onClick()
+    const dialog = comp('shell.overlay')
+    const tree = dialog()
+    const allText = textOf(tree)
+    assert.match(allText, /DSH Cost Lite · 费用账本/)
+    assert.match(allText, /¥\.2398|¥0\.2398/)
+    assert.match(allText, /按模型/)
+    assert.match(allText, /deepseek-flash/)
+    assert.match(allText, /当前计价：平价/)
+    assert.match(allText, /缓存命中率/)
+    assert.match(allText, /83\.3%/) // 500 / (100 + 500)
+    assert.equal(tree.props.onMouseDown !== undefined, true)
+
+    // --- switch to 7d tab, should fetch and render trend bars ---
+    const weekTab = findElement(tree, n => n.type === 'button' && textOf(n.children) === '近 7 天')
+    assert.ok(weekTab, '7d tab exists')
+    weekTab.props.onClick()
     await new Promise(resolve => setTimeout(resolve, 10))
+    const weekTree = dialog()
+    const weekText = textOf(weekTree)
+    assert.match(weekText, /¥0\.5000/)
+    assert.match(weekText, /按天趋势/)
+    assert.match(weekText, /other-model/)
+    assert.match(weekText, /未定价 1 次/)
+    assert.ok(fetchCalls.includes('/dsh-cost-lite/report?period=7d'))
+
+    // --- close button hides dialog ---
+    const closeBtn = findElement(weekTree, n => n.type === 'button' && n.props['aria-label'] === '关闭')
+    assert.ok(closeBtn)
+    closeBtn.props.onClick()
+    assert.equal(dialog(), null)
+
+    // --- per-turn line ---
+    const Turn = comp('conversation.chat.turnTail')
+    assert.equal(Turn({ sessionId: 'sess-1', turn: { turn: 2 } }), null) // loading first
+    await new Promise(resolve => setTimeout(resolve, 10))
+    const turnEl = Turn({ sessionId: 'sess-1', turn: { turn: 2 } })
+    assert.equal(textOf(turnEl), '本轮 ¥0.0500 · 2 次调用')
+    assert.equal(Turn({ sessionId: 'sess-1', turn: { start: { data: { turn: 2 } } } }).props !== undefined, true)
+    assert.equal(Turn({ sessionId: null, turn: 2 }), null)
+
+    // --- composer dock per-session cost ---
+    const Dock = comp('conversation.composer.dock')
+    assert.equal(Dock({ sessionId: 'sess-1' }), null) // loading first
+    await new Promise(resolve => setTimeout(resolve, 10))
+    const dockEl = Dock({ sessionId: 'sess-1' })
+    assert.equal(textOf(dockEl), '本会话 ¥0.2398 · 3 次')
+    assert.equal(Dock({}), null)
+
     for (const dispose of effects) { if (typeof dispose === 'function') dispose() }
   } finally {
     if (previousWindow === undefined) delete globalThis.window

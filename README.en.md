@@ -1,11 +1,12 @@
 # dsh-cost-lite
 
-A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH).
+A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.2.0.
 
 It observes each model call's `usage` on the host `llm/stream` waterfall (with an `assistant/message` fallback), prices it with DeepSeek's official **CNY** peak/off-peak table, and appends one JSON line per call to `$DSH_HOME/storages/dsh-cost-lite/calls/<day>.jsonl`. It exposes a model tool `cost_lite_report`, a read-only authenticated route `GET /dsh-cost-lite/report`, and a terminal CLI.
 
 - Zero third-party dependencies, no network access, no prompt/tool content stored.
-- A tiny today-cost chip in `sidebar.footer.action` (refreshes every 30 s and on click), plus the model tool / HTTP route / CLI.
+- UI: a today-cost chip in `sidebar.footer.action` opens a detail dialog (today/7d, token breakdown, per-model rows, daily bars, peak status/countdown); per-turn cost in `conversation.chat.turnTail`; per-session cost in `conversation.composer.dock`.
+- Also the model tool / HTTP routes / CLI.
 - Built-in DeepSeek CNY price schedule (2026-09): Flash off-peak ¥0.02 / ¥1 / ¥4 per 1M cache-read / uncached-input / output tokens, peak doubled; Pro ¥0.15 / ¥4.5 / ¥13.5 (peak doubled). Weekends and Chinese public holidays are off-peak. Peak windows: UTC 01–04 and 06–10.
 - Only providers whose id contains `deepseek` are priced; other calls are stored with `priced: false, costCny: 0` and reported as unpriced.
 
