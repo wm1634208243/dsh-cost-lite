@@ -57,6 +57,21 @@ window.__ModuleLoader__.load({
 .dcl-side[data-phase="peak"] .dcl-side-phase{color:rgba(253,230,138,.9)}
 .dcl-ext{color:#7dd3fc;text-decoration:none;cursor:pointer;font-weight:500;font-size:11.5px;transition:color .15s ease}
 .dcl-ext:hover{color:#bae6fd;text-decoration:underline}
+.dcl-alert-card{width:min(540px,100%);padding:22px 22px 18px}
+.dcl-alert-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.dcl-alert-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border-radius:10px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.3);color:#fbbf24;font-size:17px;font-weight:700}
+.dcl-alert-title{margin:0;font-size:17px;line-height:24px;font-weight:650;color:#f8fafc}
+.dcl-alert-sub{margin:0 0 12px;font-size:12px;line-height:18px;color:rgba(148,163,184,.85)}
+.dcl-warning-list{display:flex;flex-direction:column;gap:8px}
+.dcl-warning-item{padding:10px 12px;border-radius:12px;border:1px solid rgba(251,191,36,.18);background:rgba(245,158,11,.07)}
+.dcl-warning-code{display:inline-block;margin-right:6px;padding:1px 6px;border-radius:6px;background:rgba(251,191,36,.16);font-size:10.5px;line-height:15px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;color:#fcd34d}
+.dcl-warning-msg{font-size:12.5px;line-height:19px;color:#f1f5f9}
+.dcl-warning-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.dcl-btn{padding:7px 14px;border-radius:10px;font:inherit;font-size:12.5px;line-height:18px;cursor:pointer;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e2e8f0}
+.dcl-btn:hover{background:rgba(255,255,255,.12)}
+.dcl-btn-primary{border-color:rgba(125,211,252,.4);background:linear-gradient(180deg,rgba(56,189,248,.28),rgba(99,102,241,.24));color:#fff}
+.dcl-btn-primary:hover{background:linear-gradient(180deg,rgba(56,189,248,.4),rgba(99,102,241,.34))}
+.dcl-warning-card{border-color:rgba(251,191,36,.2);background:linear-gradient(160deg,rgba(245,158,11,.09),rgba(255,255,255,.02))}
 .dcl-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,8,18,.56);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 .dcl-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(860px,calc(100vh - 48px));overflow:auto;padding:20px 22px 16px;border-radius:24px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(155deg,rgba(30,41,59,.94) 0%,rgba(15,23,42,.96) 45%,rgba(12,34,48,.94) 100%);color:#e2e8f0;box-shadow:0 28px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%)}
 .dcl-card::before{content:"";position:absolute;inset:0;border-radius:24px;pointer-events:none;background:radial-gradient(420px 180px at 8% 0%,rgba(99,102,241,.22),transparent 70%),radial-gradient(420px 200px at 100% 100%,rgba(20,184,166,.16),transparent 70%);z-index:0}
@@ -182,6 +197,18 @@ body:not([data-ds-dark-theme]) .dcl-foot{border-top-color:rgba(15,23,42,.08);col
 body:not([data-ds-dark-theme]) .dcl-empty{color:#64748b}
 body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
 
+body:not([data-ds-dark-theme]) .dcl-alert-title{color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-alert-sub{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-alert-icon{background:rgba(245,158,11,.14);border-color:rgba(180,83,9,.22);color:#b45309}
+body:not([data-ds-dark-theme]) .dcl-warning-item{background:rgba(245,158,11,.08);border-color:rgba(180,83,9,.2)}
+body:not([data-ds-dark-theme]) .dcl-warning-code{background:rgba(245,158,11,.16);color:#b45309}
+body:not([data-ds-dark-theme]) .dcl-warning-msg{color:#78350f}
+body:not([data-ds-dark-theme]) .dcl-btn{background:rgba(15,23,42,.05);border-color:rgba(15,23,42,.1);color:#334155}
+body:not([data-ds-dark-theme]) .dcl-btn:hover{background:rgba(15,23,42,.1)}
+body:not([data-ds-dark-theme]) .dcl-btn-primary{background:#0284c7;border-color:#0284c7;color:#fff}
+body:not([data-ds-dark-theme]) .dcl-btn-primary:hover{background:#0369a1}
+body:not([data-ds-dark-theme]) .dcl-warning-card{border-color:rgba(180,83,9,.2);background:linear-gradient(160deg,rgba(245,158,11,.1),rgba(255,255,255,.4))}
+
 `
 
     function formatCny(value) {
@@ -250,6 +277,27 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
           sessions: {},
           balance: { status: 'idle', value: null, error: '' },
           platform: { status: 'idle', value: null, error: '' },
+        }
+
+        let dismissedWarningSignature = ''
+        try {
+          if (typeof window !== 'undefined' && window.localStorage) {
+            dismissedWarningSignature = window.localStorage.getItem('dsh-cost-lite.warnings-dismissed') || ''
+          }
+        } catch {}
+        const todayWarnings = () => {
+          const value = state.reports.today && state.reports.today.value
+          return value && Array.isArray(value.warnings) ? value.warnings : []
+        }
+        const warningsSignature = list => list.map(w => `${w.code}:${w.message}`).join('|')
+        const dismissWarnings = signature => {
+          dismissedWarningSignature = signature
+          try {
+            if (typeof window !== 'undefined' && window.localStorage) {
+              window.localStorage.setItem('dsh-cost-lite.warnings-dismissed', signature)
+            }
+          } catch {}
+          emit()
         }
 
         const emit = () => {
@@ -709,7 +757,35 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
 
         const CostDialog = () => {
           const snap = React.useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
-          if (!snap.open) return null
+          if (!snap.open) {
+            const warnings = todayWarnings()
+            const signature = warningsSignature(warnings)
+            if (warnings.length > 0 && signature !== dismissedWarningSignature) {
+              const closeAlert = () => dismissWarnings(signature)
+              const openDetails = () => {
+                dismissWarnings(signature)
+                setState({ open: true })
+                loadReport(state.period)
+              }
+              return h('div', {
+                className: 'dcl-overlay', key: 'dcl-alert-overlay',
+                onMouseDown: event => { if (event.target === event.currentTarget) closeAlert() },
+              }, h('div', { className: 'dcl-card dcl-alert-card', role: 'alertdialog', 'aria-modal': true, 'aria-label': '计费口径提醒' },
+                h('div', { className: 'dcl-alert-head' },
+                  h('span', { className: 'dcl-alert-icon', 'aria-hidden': true }, '!'),
+                  h('h2', { className: 'dcl-alert-title' }, '计费口径提醒')),
+                h('p', { className: 'dcl-alert-sub' }, '检测到第三方渠道的价格或峰谷规则与 DeepSeek 官方不一致：'),
+                h('div', { className: 'dcl-warning-list' }, warnings.map((w, i) => h('div', { className: 'dcl-warning-item', key: i },
+                  h('div', { className: 'dcl-warning-msg' },
+                    h('span', { className: 'dcl-warning-code' }, w.code),
+                    w.message,
+                    w.count > 1 ? `（${w.count} 次调用）` : '')))),
+                h('div', { className: 'dcl-warning-actions' },
+                  h('button', { type: 'button', className: 'dcl-btn', onClick: closeAlert }, '知道了'),
+                  h('button', { type: 'button', className: 'dcl-btn dcl-btn-primary', onClick: openDetails }, '查看费用明细'))))
+            }
+            return null
+          }
           loadPlatform()
           const period = snap.period
           if (snap.reports[period] && snap.reports[period].status === 'idle') loadReport(period)
@@ -773,6 +849,17 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
               h('div', { className: 'dcl-card-glass dcl-panel' },
                 h('div', { className: 'dcl-h' }, '按模型'),
                 ...costRows(data))))
+          }
+
+          const warnList = data && Array.isArray(data.warnings) ? data.warnings : []
+          if (warnList.length) {
+            children.push(h('div', { className: 'dcl-section dcl-card-glass dcl-warning-card', key: 'warnings' },
+              h('div', { className: 'dcl-h' }, '计费口径提醒'),
+              ...warnList.map((w, i) => h('div', { className: 'dcl-warning-item', key: i },
+                h('div', { className: 'dcl-warning-msg' },
+                  h('span', { className: 'dcl-warning-code' }, w.code),
+                  w.message,
+                  w.count > 1 ? `（${w.count} 次调用）` : '')))))
           }
 
           const plans = Object.entries((data && data.byPlan) || {})

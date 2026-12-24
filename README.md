@@ -10,7 +10,7 @@
 - 每次调用一行 JSON，随时可以用 `grep`/`jq` 审计
 - 内置 DeepSeek 官方 CNY 峰谷价表 + 可选单价覆盖
 
-> 状态：**v0.8.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
+> 状态：**v0.9.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
 
 ---
 
@@ -172,6 +172,15 @@ Token：未缓存输入 217,666 · 缓存读取 3,950,720 · 缓存写入 0 · �
 
 - **明暗主题自适应**：暗色下为深蓝液态玻璃；DSH 浅色主题（body 无 `data-ds-dark-theme`）下自动切为磨砂白玻璃 + 深色文字、浅蓝胶囊、较深蓝/青进度条，侧栏卡片与统计弹窗均覆盖。
 
+### 未配置的第三方渠道：官方价兜底 + 一致性提醒
+
+- 没有在 `providers` 里配置的非 DeepSeek provider，只要模型能识别为 DeepSeek Flash / Pro 系列，v0.9 起**直接按官方人民币价表与官方峰谷日历估算**，记为 `priceSource:"official-fallback"`、`billing:"api"` 的按量估算（不再显示未定价 ¥0）。识别不了的模型仍按未定价记录 token。
+- 配置了 `providers` 的渠道，会与该模型的**官方空闲价与高峰价**逐项比对：若缓存读/未缓存输入/输出任一项单价不同，或渠道没有采用官方峰谷（`peakEnabled !== true`），该调用记录会带上 `warnings`：
+  - `price-mismatch`：渠道价目 vs 官方空闲/高峰价（每百万 token）
+  - `peak-mismatch`：渠道为固定价、不随官方高峰/空闲变化
+- 汇总 `warnings` 去重计数；侧栏/弹窗加载到带 warning 的今日数据时，**自动弹出「计费口径提醒」弹窗**，列出不一致项与受影响次数；点「知道了」关闭（签名保存在 localStorage，同一组提醒不再反复弹），点「查看费用明细」进入明细；弹窗内也会显示同样的提醒卡片。
+- **检测范围说明**：插件只能比对“你配置的渠道价/峰谷 vs 官方价/峰谷”。未配置的第三方渠道因为拿不到该渠道真实报价，只能按官方价兜底估算，无法判断实际是否一致；要触发不一致提醒，需要把该渠道的实际单价/峰谷写进 `config.json` 的 `providers`。订阅 Plan 的 `billing:"plan"` 调用同样会做这套价目/峰谷比对（常见情况会提示价格与峰谷均不一致，因为订阅不按官方 token 单价/峰谷扣费）。
+
 ## 第三方渠道与订阅 Plan（阿里百炼 Coding Plan / MiniMax 等）
 
 默认只给 DeepSeek 官方（provider 含 `deepseek`）按官方价计价；其它 provider 的调用会记 token 但标记未定价。要让订阅类渠道正确入账，在 `config.json` 加 `providers`：
@@ -199,6 +208,7 @@ Token：未缓存输入 217,666 · 缓存读取 3,950,720 · 缓存写入 0 · �
 ```
 
 - **匹配**：host 上报的 provider id（小写）等于配置键、或包含 `match` / `providers` 数组里任一别名即匹配（最长别名优先）。所以 `alibaba`、`dsh-alibaba`、`dashscope` 之类都能命中。
+- **未配置渠道的兜底**：非 DeepSeek provider 但模型属于 DeepSeek Flash/Pro 家族时，自动按官方价表 + 官方峰谷计价，`priceSource:"official-fallback"`；配置了 `providers` 的渠道优先走配置并做一致性检测。
 - **`billing`**：`"plan"` 表示订阅制——该调用 `costCny = 0`（无按量实付），同时按 `models` 里的列表单价折算 `equivalentCny`（**API 等值，不是实付**）；省略或 `"api"` 则按列表价记 `costCny`，`equivalentCny = 0`。
 - **`models`**：键是模型 id（原始名或规范化名均可，找不到时可用 `"*"` 通配）；单价单位 **CNY / 每百万 token**：`cacheHit`（缓存命中）、`cacheMiss`（未命中，也接受 `input`）、`output`；可选 `cacheWrite`、`reasoning`、`peak`（给了 `peak:true` 时峰价翻倍，或写显式 `peak:{...}`），`peakEnabled` 默认 `false`（订阅通常不分峰谷；设为 `true` 复用 DeepSeek 的峰谷日历）。
 - **账本字段**：每条调用记录 `billing`（`api`/`plan`）、`planId`、`planLabel`、`costCny`（按量实付估算）、`equivalentCny`（订阅等值）、`apiCostCny`。
@@ -287,9 +297,10 @@ $DSH_HOME/storages/dsh-cost-lite/
 
 ```sh
 node --test test/*.test.mjs
-# 26 tests: 计价公式、峰谷/周末/节假日、历史档期、Pro、别名、未定价、
-#           覆盖配置、第三方 providers/订阅 Plan 等值、轮询参数归一化、账本聚合、
-#           峰谷信息、按轮过滤、格式化、插件流钩子、HTTP 路由、兜底去重、client.js 烟测
+# 28 tests: 计价公式、峰谷/周末/节假日、历史档期、Pro、别名、未定价、
+#           覆盖配置、第三方 providers 官方价兜底/价格与峰谷一致性警告、订阅 Plan 等值、
+#           轮询参数归一化、账本聚合与 warnings 去重、峰谷信息、按轮过滤、格式化、
+#           插件流钩子、HTTP 路由、兜底去重、client.js 警告弹窗/订阅/图表烟测
 ```
 
 目录：

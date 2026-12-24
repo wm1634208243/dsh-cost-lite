@@ -190,6 +190,8 @@ export function accountCall({ paths, pricing, usage, meta, now = Date.now }) {
     costCny: estimate.priced ? estimate.costCny : 0,
     apiCostCny: estimate.priced ? (estimate.apiCostCny ?? estimate.costCny) : 0,
     equivalentCny: estimate.priced ? (estimate.equivalentCny ?? 0) : 0,
+    priceSource: estimate.priceSource ?? 'official',
+    warnings: Array.isArray(estimate.warnings) ? estimate.warnings : [],
   }
   appendCall(paths, record)
   return record

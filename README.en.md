@@ -1,6 +1,6 @@
 # dsh-cost-lite
 
-A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.8.0.
+A tiny, auditable cost ledger plugin for DeepSeek Harness (DSH). Current version: v0.9.0.
 
 Both the sidebar card and the stats dialog adapt to DSH light theme (frosted white glass with dark text).
 

@@ -124,7 +124,7 @@ test('aliases resolve to Flash family', () => {
   }
 })
 
-test('unknown model or non-DeepSeek provider is recorded but unpriced', () => {
+test('unknown model is unpriced; non-DeepSeek provider falls back to official rates', () => {
   const unknown = estimateCost(USAGE, 'gpt-6', { provider: 'deepseek-account', atMs: OFFPEAK })
   assert.equal(unknown.priced, false)
   assert.equal(unknown.costCny, 0)
@@ -132,8 +132,38 @@ test('unknown model or non-DeepSeek provider is recorded but unpriced', () => {
   assert.equal(unknown.usage.input, 217666)
 
   const other = estimateCost(USAGE, 'deepseek-flash', { provider: 'openrouter', atMs: OFFPEAK })
-  assert.equal(other.priced, false)
-  assert.equal(other.reason, 'unsupported-provider')
+  assert.equal(other.priced, true)
+  assert.equal(other.priceSource, 'official-fallback')
+  assert.equal(other.billing, 'api')
+  near(other.costCny, 0.5110364)
+  assert.equal(other.equivalentCny, 0)
+  assert.deepEqual(other.warnings, [])
+})
+
+test('configured providers emit price/peak warnings when they differ from official', () => {
+  const identical = {
+    alibaba: { label: '同价渠道', billing: 'plan', peakEnabled: true, models: { 'deepseek-flash': { cacheHit: 0.02, cacheMiss: 1, output: 4 } } },
+  }
+  const same = estimateCost(USAGE, 'deepseek-flash', { provider: 'alibaba', atMs: OFFPEAK, providers: identical })
+  assert.equal(same.warnings.length, 0)
+
+  const mismatched = {
+    alibaba: { label: '阿里百炼 Coding Plan', billing: 'plan', models: { 'deepseek-v4.1-flash': { cacheHit: 0.03, cacheMiss: 1.5, output: 6 } } },
+  }
+  const bad = estimateCost(USAGE, 'deepseek-v4.1-flash', { provider: 'alibaba', atMs: OFFPEAK, providers: mismatched })
+  const codes = bad.warnings.map(w => w.code)
+  assert.ok(codes.includes('price-mismatch'))
+  assert.ok(codes.includes('peak-mismatch'))
+  assert.match(bad.warnings.find(w => w.code === 'price-mismatch').message, /价格与 DeepSeek 官方不一致/)
+  assert.match(bad.warnings.find(w => w.code === 'peak-mismatch').message, /未采用 DeepSeek 官方峰谷计价/)
+
+  const peakBad = {
+    weirank: { label: '某渠道', billing: 'api', peakEnabled: true, models: { 'deepseek-flash': { cacheHit: 0.02, cacheMiss: 1, output: 4, peak: { cacheHit: 0.05, cacheMiss: 1, output: 4 } } } },
+  }
+  const pb = estimateCost(USAGE, 'deepseek-flash', { provider: 'weirank', atMs: OFFPEAK, providers: peakBad })
+  const pbCodes = pb.warnings.map(w => w.code)
+  assert.ok(pbCodes.includes('price-mismatch'))
+  assert.ok(!pbCodes.includes('peak-mismatch'))
 })
 
 test('peakEnabled=false and per-model overrides', () => {
@@ -289,6 +319,29 @@ test('summarize separates API cost from plan equivalent and aggregates byPlan', 
     near(summary.byModel['deepseek-flash'].costCny, 0.5110364)
     near(summary.byModel['deepseek-v4.1-flash'].equivalentCny, 0.5110364)
     assert.equal(summary.byModel['deepseek-v4.1-flash'].costCny, 0)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('summarize collects and deduplicates consistency warnings from records', () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
+  try {
+    const paths = resolvePaths({ DSH_HOME: home })
+    const pricing = {
+      peakEnabled: true, models: {},
+      providers: { alibaba: { label: '阿里百炼 Coding Plan', billing: 'plan', models: { 'deepseek-v4.1-flash': { cacheHit: 0.03, cacheMiss: 1.5, output: 6 } } } },
+    }
+    accountCall({ paths, pricing, usage: USAGE, meta: { model: 'deepseek-v4.1-flash', provider: 'alibaba', sessionId: 's1', atMs: OFFPEAK } })
+    accountCall({ paths, pricing, usage: USAGE, meta: { model: 'deepseek-v4.1-flash', provider: 'alibaba', sessionId: 's1', atMs: OFFPEAK } })
+    const calls = readCalls(paths)
+    assert.equal(calls[0].priceSource, 'configured-provider')
+    assert.equal(calls[0].warnings.length, 2)
+    const summary = summarize(calls, { period: 'total', now: OFFPEAK })
+    assert.equal(summary.warnings.length, 2)
+    const priceWarn = summary.warnings.find(w => w.code === 'price-mismatch')
+    assert.equal(priceWarn.count, 2)
+    assert.equal(summary.warnings.find(w => w.code === 'peak-mismatch').count, 2)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

@@ -233,6 +233,10 @@ test('client.js shows plan equivalent totals and a 订阅方案 section for subs
     byDay: { '2026-12-24': { calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5 } },
     byHour: { '13': { calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5 } },
     byPlan: { alibaba: { planId: 'alibaba', planLabel: '阿里百炼 Coding Plan', calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5, usage: { input: 1000, cacheRead: 2000, cacheWrite: 0, output: 300, reasoning: 0 } } },
+    warnings: [
+      { code: 'price-mismatch', message: '「阿里百炼 Coding Plan」的 deepseek-v4.1-flash 价格与 DeepSeek 官方不一致：渠道固定 ¥0.03/¥1.50/¥6.00；官方空闲 ¥0.02/¥1.00/¥4.00，高峰 ¥0.04/¥2.00/¥8.00（每百万：缓存读/未缓存输入/输出）', count: 1 },
+      { code: 'peak-mismatch', message: '「阿里百炼 Coding Plan」未采用 DeepSeek 官方峰谷计价（渠道为固定价，不随官方高峰/空闲时段变化）；官方高峰为北京时间工作日 09:00–12:00、14:00–18:00', count: 1 },
+    ],
   }
   const responses = new Map([
     ['/dsh-cost-lite/report?period=today', PLAN_TODAY],
@@ -266,8 +270,23 @@ test('client.js shows plan equivalent totals and a 订阅方案 section for subs
     await new Promise(resolve => setTimeout(resolve, 10))
     const cardText = textOf(card())
     assert.match(cardText, /本机今日¥0\.5000/)
+
+    // Mismatch warnings pop up as an alert while the dialog is closed.
+    const overlay = comp('shell.overlay')
+    const alertTree = overlay()
+    const alertText = textOf(alertTree)
+    assert.match(alertText, /计费口径提醒/)
+    assert.match(alertText, /价格与 DeepSeek 官方不一致/)
+    assert.match(alertText, /未采用 DeepSeek 官方峰谷计价/)
+    assert.match(alertText, /price-mismatch/)
+    const dismissBtn = findElement(alertTree, n => n.type === 'button' && textOf(n.children) === '知道了')
+    assert.ok(dismissBtn)
+    dismissBtn.props.onClick()
+    assert.equal(overlay(), null)
+
     card().props.onClick()
     const tree = comp('shell.overlay')()
+    assert.match(textOf(tree), /计费口径提醒/)
     const allText = textOf(tree)
     assert.match(allText, /按量 ¥0\.0000 \+ 订阅等值 ¥0\.5000/)
     assert.match(allText, /订阅方案 · API 等值（非实付）/)
