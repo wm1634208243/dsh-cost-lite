@@ -84,8 +84,11 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     assert.equal(captured?.id, 'dsh-cost-lite')
 
     const fakeReact = {
-      createElement(type, props, ...children) { return { type, props, children } },
+      createElement(type, props, ...children) { if (typeof type === 'function') return type({ ...(props || {}), children }); return { type, props, children } },
       useSyncExternalStore(_subscribe, getSnapshot) { return getSnapshot() },
+      useState(init) { return [typeof init === 'function' ? init() : init, () => {}] },
+      useRef(init) { return { current: init } },
+      useEffect() {},
     }
     const plugin = captured.factory(name => (name === 'react' ? fakeReact : null))
     assert.deepEqual(plugin.inject, ['slots'])
@@ -122,6 +125,23 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     assert.match(cardText, /平价/)
     assert.match(cardText, /30 分钟后进入高峰/)
     assert.match(cardText, /Cost Lite/)
+    const animSpans = []
+    const collectAnim = node => {
+      if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) { for (const c of node) collectAnim(c); return }
+      if (node.props && node.props.className === 'dcl-val-anim') animSpans.push(node)
+      for (const c of node.children || []) collectAnim(c)
+    }
+    collectAnim(readyCard)
+    const numSpans = []
+    const collectNum = node => {
+      if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) { for (const c of node) collectNum(c); return }
+      if (node.props && typeof node.props.className === 'string' && node.props.className.includes('dcl-animated-number')) numSpans.push(node)
+      for (const c of node.children || []) collectNum(c)
+    }
+    collectNum(readyCard)
+    assert.ok(numSpans.length >= 3, 'balance/today/official values are animated number spans')
     const mark = findElement(readyCard, n => n.props && n.props.className === 'dcl-mark')
     assert.ok(mark)
     assert.equal(mark.children.length, 3)
@@ -264,8 +284,11 @@ test('client.js shows plan equivalent totals and a 订阅方案 section for subs
   try {
     await import(`../client.js?planSmoke=${Date.now()}`)
     const fakeReact = {
-      createElement(type, props, ...children) { return { type, props, children } },
+      createElement(type, props, ...children) { if (typeof type === 'function') return type({ ...(props || {}), children }); return { type, props, children } },
       useSyncExternalStore(_subscribe, getSnapshot) { return getSnapshot() },
+      useState(init) { return [typeof init === 'function' ? init() : init, () => {}] },
+      useRef(init) { return { current: init } },
+      useEffect() {},
     }
     const plugin = captured.factory(name => (name === 'react' ? fakeReact : null))
     const registered = []

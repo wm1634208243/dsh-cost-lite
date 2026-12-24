@@ -41,7 +41,7 @@ window.__ModuleLoader__.load({
 .dcl-mark i:nth-child(2){height:8.5px;background:linear-gradient(180deg,#ddd6fe,#818cf8)}
 .dcl-mark i:nth-child(3){height:11.5px;background:linear-gradient(180deg,#99f6e4,#2dd4bf)}
 .dcl-brand-text{font-size:10px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:rgba(255,255,255,.62);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dcl-pill{display:inline-flex;align-items:center;gap:5px;flex:none;padding:2px 7px;border-radius:999px;font-size:10px;line-height:14px;font-weight:500;color:#93c5fd;background:rgba(96,165,250,.14);border:1px solid rgba(147,197,253,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.14)}
+.dcl-pill{display:inline-flex;align-items:center;gap:5px;flex:none;padding:2px 7px;border-radius:999px;font-size:10px;line-height:14px;font-weight:500;color:#93c5fd;background:rgba(96,165,250,.14);border:1px solid rgba(147,197,253,.25);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);transition:background .35s ease,color .35s ease,border-color .35s ease}
 .dcl-pill[data-phase="peak"]{color:#fbbf24;background:rgba(245,158,11,.15);border-color:rgba(251,191,36,.3)}
 .dcl-pill-dot{width:5px;height:5px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
 .dcl-side-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:12px;line-height:19px}
@@ -51,12 +51,16 @@ window.__ModuleLoader__.load({
 .dcl-row-today .dcl-side-label{color:rgba(226,232,240,.78)}
 .dcl-row-today .dcl-side-value{color:#ffffff;font-size:17px;line-height:22px;font-weight:650;letter-spacing:-.02em;text-shadow:0 0 14px rgba(125,211,252,.35)}
 .dcl-peakbar{position:relative;height:5px;border-radius:999px;margin-top:9px;background:rgba(255,255,255,.12);box-shadow:inset 0 1px 2px rgba(0,0,0,.25);overflow:hidden}
-.dcl-peakbar > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#60a5fa,#818cf8 55%,#22d3ee);box-shadow:0 0 10px rgba(96,165,250,.65);transition:width .4s ease}
+.dcl-peakbar > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#60a5fa,#818cf8 55%,#22d3ee);box-shadow:0 0 10px rgba(96,165,250,.65);transition:width .5s cubic-bezier(.22,.8,.3,1),background .35s ease,box-shadow .35s ease}
 .dcl-side[data-phase="peak"] .dcl-peakbar > i{background:linear-gradient(90deg,#fbbf24,#fb923c);box-shadow:0 0 10px rgba(251,146,60,.6)}
-.dcl-side-phase{font-size:10.5px;line-height:15px;color:rgba(191,219,254,.85);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em}
+.dcl-side-phase{font-size:10.5px;line-height:15px;color:rgba(191,219,254,.85);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.01em;transition:color .35s ease}
 .dcl-side[data-phase="peak"] .dcl-side-phase{color:rgba(253,230,138,.9)}
 .dcl-ext{color:#7dd3fc;text-decoration:none;cursor:pointer;font-weight:500;font-size:11.5px;transition:color .15s ease}
 .dcl-ext:hover{color:#bae6fd;text-decoration:underline}
+@keyframes dclValIn{0%{opacity:0.25;transform:translateY(4px);filter:blur(3px)}55%{opacity:1}100%{opacity:1;transform:translateY(0);filter:blur(0)}}
+.dcl-val-anim{display:inline-block;animation:dclValIn .38s cubic-bezier(.2,.8,.2,1)}
+.dcl-animated-number{display:inline-block;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){.dcl-val-anim{animation:none}}
 .dcl-alert-card{width:min(540px,100%);padding:22px 22px 18px;overflow:auto}
 .dcl-alert-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
 .dcl-alert-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;height:30px;border-radius:10px;background:rgba(245,158,11,.16);border:1px solid rgba(251,191,36,.3);color:#fbbf24;font-size:17px;font-weight:700}
@@ -239,6 +243,45 @@ body:not([data-ds-dark-theme]) .dcl-channel-meta{color:#64748b}
 
     function bucketTotal(bucket) {
       return (Number(bucket && bucket.costCny) || 0) + (Number(bucket && bucket.equivalentCny) || 0)
+    }
+
+    function AnimatedMoney({ value, format, className }) {
+      const target = Number.isFinite(Number(value)) ? Number(value) : 0
+      const [display, setDisplay] = React.useState(target)
+      const currentRef = React.useRef(target)
+      const rafRef = React.useRef(null)
+      React.useEffect(() => {
+        const from = currentRef.current
+        const to = target
+        if (from === to) return
+        if (typeof requestAnimationFrame !== 'function' || typeof performance === 'undefined') {
+          currentRef.current = to
+          setDisplay(to)
+          return
+        }
+        if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+        const startedAt = performance.now()
+        const duration = 600
+        const tick = now => {
+          const t = Math.min(1, Math.max(0, (now - startedAt) / duration))
+          const eased = 1 - Math.pow(1 - t, 3)
+          const next = from + (to - from) * eased
+          currentRef.current = next
+          setDisplay(next)
+          if (t < 1) rafRef.current = requestAnimationFrame(tick)
+          else {
+            currentRef.current = to
+            setDisplay(to)
+            rafRef.current = null
+          }
+        }
+        rafRef.current = requestAnimationFrame(tick)
+        return () => {
+          if (rafRef.current !== null) cancelAnimationFrame(rafRef.current)
+        }
+      }, [target])
+      const shown = Number.isFinite(display) ? display : target
+      return h('span', { className }, format(shown))
     }
 
     function formatDuration(minutes) {
@@ -561,10 +604,14 @@ body:not([data-ds-dark-theme]) .dcl-channel-meta{color:#64748b}
               phase.phase === 'peak' ? '高峰' : '平价')) : null,
           h('div', { className: 'dcl-side-row' },
             h('span', { className: 'dcl-side-label' }, '余额'),
-            h('span', { className: 'dcl-side-value' }, balanceText)),
+            h('span', { className: 'dcl-side-value' }, bal
+              ? h(AnimatedMoney, { value: Number(bal.totalBalance), format: n => formatBalance({ currency: bal.currency, totalBalance: n }), className: 'dcl-animated-number' })
+              : balanceText)),
           h('div', { className: 'dcl-side-row dcl-row-today' },
             h('span', { className: 'dcl-side-label' }, '本机今日'),
-            h('span', { className: 'dcl-side-value' }, todayText)),
+            h('span', { className: 'dcl-side-value' }, value
+              ? h(AnimatedMoney, { value: bucketTotal(value), format: formatCny, className: 'dcl-animated-number' })
+              : todayText)),
           h('div', { className: 'dcl-side-row' },
             h('span', { className: 'dcl-side-label' }, '官方今日'),
             h('a', {
@@ -574,9 +621,11 @@ body:not([data-ds-dark-theme]) .dcl-channel-meta{color:#64748b}
               rel: 'noopener noreferrer',
               title: '打开 DeepSeek 官方用量信息页面',
               onClick: event => { event.stopPropagation() },
-            }, `${officialText} ↗`)),
+            }, plat
+              ? h('span', null, h(AnimatedMoney, { value: Number(plat.costCny), format: formatCny, className: 'dcl-animated-number' }), ' ↗')
+              : `${officialText} ↗`)),
           phase ? h('div', { className: 'dcl-peakbar', 'aria-hidden': true }, h('i', { style: { width: `${barPct.toFixed(1)}%` } })) : null,
-          phase ? h('div', { className: 'dcl-side-phase' }, phaseText) : null)
+          phase ? h('div', { className: 'dcl-side-phase' }, h('span', { className: 'dcl-val-anim', key: `p:${phaseText}` }, phaseText)) : null)
         }
 
         const peakText = peak => {
@@ -835,7 +884,7 @@ body:not([data-ds-dark-theme]) .dcl-channel-meta{color:#64748b}
             children.push(h('div', { className: 'dcl-hero', key: 'hero' },
               h('div', { className: 'dcl-hero-main' },
                 h('div', { className: 'dcl-amount-row' },
-                  h('span', { className: 'dcl-amount' }, formatCny(bucketTotal(data))),
+                  h(AnimatedMoney, { value: bucketTotal(data), format: formatCny, className: 'dcl-amount dcl-animated-number' }),
                   h('span', { className: 'dcl-currency' }, 'CNY')),
                 h('div', { className: 'dcl-hero-note' }, heroNote, h('b', null, formatInt(data.calls)), ' 次', unpriced ? ` · 未定价 ${unpriced} 次` : ''))))
 
