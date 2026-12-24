@@ -219,3 +219,65 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     else globalThis.fetch = previousFetch
   }
 })
+
+test('client.js shows plan equivalent totals and a 订阅方案 section for subscription providers', async () => {
+  let captured = null
+  const previousWindow = globalThis.window
+  const previousFetch = globalThis.fetch
+  const PLAN_TODAY = {
+    ok: true, period: 'today', calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5, totalCny: 0.5,
+    generatedAt: '2026-12-24T05:30:00.000Z', today: '2026-12-24',
+    usage: { input: 1000, cacheRead: 2000, cacheWrite: 0, output: 300, reasoning: 0 },
+    peak: { enabled: true, phase: 'offPeak', weekend: false, holiday: false, prevChangeAt: Date.parse('2026-12-24T04:00:00Z'), nextChangeAt: Date.parse('2026-12-24T06:00:00Z'), nextPhase: 'peak' },
+    byModel: { 'deepseek-v4.1-flash': { calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5, usage: { input: 1000, cacheRead: 2000, cacheWrite: 0, output: 300, reasoning: 0 } } },
+    byDay: { '2026-12-24': { calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5 } },
+    byHour: { '13': { calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5 } },
+    byPlan: { alibaba: { planId: 'alibaba', planLabel: '阿里百炼 Coding Plan', calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5, usage: { input: 1000, cacheRead: 2000, cacheWrite: 0, output: 300, reasoning: 0 } } },
+  }
+  const responses = new Map([
+    ['/dsh-cost-lite/report?period=today', PLAN_TODAY],
+    ['/dsh-cost-lite/balance?refresh=0', { ok: true, balance: null, error: 'n/a' }],
+    ['/dsh-cost-lite/platform?refresh=0', { ok: true, platform: null, error: 'n/a' }],
+  ])
+  globalThis.window = { __ModuleLoader__: { load(definition) { captured = definition } } }
+  globalThis.fetch = async url => {
+    const body = responses.get(url) || { ok: false, error: 'not found' }
+    return { ok: responses.has(url), status: responses.has(url) ? 200 : 404, async json() { return body } }
+  }
+  try {
+    await import(`../client.js?planSmoke=${Date.now()}`)
+    const fakeReact = {
+      createElement(type, props, ...children) { return { type, props, children } },
+      useSyncExternalStore(_subscribe, getSnapshot) { return getSnapshot() },
+    }
+    const plugin = captured.factory(name => (name === 'react' ? fakeReact : null))
+    const registered = []
+    const ctx = {
+      effect(fn) { fn(); return () => {} },
+      slots: {
+        register(definition, component) { const reg = { definition, component }; registered.push(reg); return reg },
+        inject(_name, generator) { for (const _ of generator()) { /* collect */ } },
+      },
+    }
+    plugin.apply(ctx)
+    const comp = name => registered.find(r => r.definition.name === name).component
+    const card = comp('sidebar.footer.action')
+    card()
+    await new Promise(resolve => setTimeout(resolve, 10))
+    const cardText = textOf(card())
+    assert.match(cardText, /本机今日¥0\.5000/)
+    card().props.onClick()
+    const tree = comp('shell.overlay')()
+    const allText = textOf(tree)
+    assert.match(allText, /按量 ¥0\.0000 \+ 订阅等值 ¥0\.5000/)
+    assert.match(allText, /订阅方案 · API 等值（非实付）/)
+    assert.match(allText, /阿里百炼 Coding Plan/)
+    assert.match(allText, /¥0\.5000 等值 · 1 次/)
+    assert.match(allText, /按量实付 ¥0\.0000/)
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window
+    else globalThis.window = previousWindow
+    if (previousFetch === undefined) delete globalThis.fetch
+    else globalThis.fetch = previousFetch
+  }
+})

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -28,6 +28,11 @@ import { accountCall, apply, REPORT_ROUTE, TURN_ROUTE, BALANCE_ROUTE, PLATFORM_R
 const USAGE = { inputTokens: 217666, outputTokens: 53589, cacheReadTokens: 3950720 }
 const OFFPEAK = Date.parse('2026-12-24T05:00:00Z') // Beijing 13:00, Thursday
 const PEAK = Date.parse('2026-12-24T02:00:00Z') // Beijing 10:00, Thursday
+
+function currentExpectedForAt(atMs) {
+  const peak = isPeakAt(Number(atMs))
+  return { tier: peak ? 'peak' : 'offPeak', cost: peak ? 1.0220728 : 0.5110364, text: peak ? '¥1.0221' : '¥0.5110' }
+}
 
 function near(actual, expected, eps = 1e-9) {
   assert.ok(Math.abs(actual - expected) <= eps, `expected ${expected}, got ${actual}`)
@@ -203,6 +208,92 @@ test('summarize includes peak state and filters by turn number', () => {
   }
 })
 
+test('configured providers: plan billing records API equivalent with zero API spend', () => {
+  const providers = {
+    alibaba: {
+      label: '阿里百炼 Coding Plan', billing: 'plan', match: ['bailian', 'dashscope'],
+      models: { 'deepseek-v4.1-flash': { cacheHit: 0.02, cacheMiss: 1, output: 4 } },
+    },
+    minimax: {
+      label: 'MiniMax 订阅', billing: 'plan',
+      models: { '*': { cacheHit: 0.01, cacheMiss: 0.5, output: 2 } },
+    },
+    openrouter: {
+      label: 'OpenRouter', billing: 'api',
+      models: { 'deepseek-flash': { cacheHit: 0.02, cacheMiss: 1, output: 4 } },
+    },
+  }
+  const plan = estimateCost(USAGE, 'deepseek-v4.1-flash', { provider: 'alibaba', atMs: OFFPEAK, providers })
+  assert.equal(plan.priced, true)
+  assert.equal(plan.billing, 'plan')
+  assert.equal(plan.planId, 'alibaba')
+  assert.equal(plan.planLabel, '阿里百炼 Coding Plan')
+  assert.equal(plan.costCny, 0)
+  assert.equal(plan.apiCostCny, 0)
+  near(plan.equivalentCny, 0.5110364)
+  near(plan.listCostCny, 0.5110364)
+  assert.equal(plan.version, 'provider:alibaba')
+  assert.equal(plan.tier, 'offPeak')
+
+  const alias = estimateCost(USAGE, 'deepseek-v4.1-flash', { provider: 'dsh-dashscope', atMs: OFFPEAK, providers })
+  assert.equal(alias.billing, 'plan')
+  assert.equal(alias.planId, 'alibaba')
+  near(alias.equivalentCny, 0.5110364)
+
+  const wildcard = estimateCost({ inputTokens: 1_000_000 }, 'some-minimax-model', { provider: 'minimax', atMs: OFFPEAK, providers })
+  assert.equal(wildcard.priced, true)
+  assert.equal(wildcard.billing, 'plan')
+  near(wildcard.equivalentCny, 0.5)
+  assert.equal(wildcard.costCny, 0)
+
+  const unknown = estimateCost(USAGE, 'not-configured', { provider: 'alibaba', atMs: OFFPEAK, providers })
+  assert.equal(unknown.priced, false)
+  assert.equal(unknown.reason, 'unknown-model')
+  assert.equal(unknown.billing, 'plan')
+  assert.equal(unknown.planId, 'alibaba')
+
+  const api = estimateCost(USAGE, 'deepseek-flash', { provider: 'openrouter', atMs: OFFPEAK, providers })
+  assert.equal(api.priced, true)
+  assert.equal(api.billing, 'api')
+  near(api.costCny, 0.5110364)
+  assert.equal(api.equivalentCny, 0)
+})
+
+test('summarize separates API cost from plan equivalent and aggregates byPlan', () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
+  try {
+    const paths = resolvePaths({ DSH_HOME: home })
+    const pricing = {
+      peakEnabled: true, models: {},
+      providers: { alibaba: { label: '阿里百炼 Coding Plan', billing: 'plan', models: { 'deepseek-v4.1-flash': { cacheHit: 0.02, cacheMiss: 1, output: 4 } } } },
+    }
+    accountCall({ paths, pricing, usage: USAGE, meta: { model: 'deepseek-flash', provider: 'deepseek-account', sessionId: 's1', atMs: OFFPEAK } })
+    accountCall({ paths, pricing, usage: USAGE, meta: { model: 'deepseek-v4.1-flash', provider: 'alibaba', sessionId: 's2', atMs: OFFPEAK } })
+    const calls = readCalls(paths)
+    assert.equal(calls.length, 2)
+    const planCall = calls.find(c => c.sessionId === 's2')
+    assert.equal(planCall.billing, 'plan')
+    assert.equal(planCall.costCny, 0)
+    near(planCall.equivalentCny, 0.5110364)
+    assert.equal(planCall.planLabel, '阿里百炼 Coding Plan')
+
+    const summary = summarize(calls, { period: 'total', now: OFFPEAK })
+    near(summary.costCny, 0.5110364)
+    near(summary.equivalentCny, 0.5110364)
+    near(summary.totalCny, 1.0220728)
+    assert.equal(summary.unpricedCalls, 0)
+    assert.equal(summary.byPlan.alibaba.calls, 1)
+    near(summary.byPlan.alibaba.equivalentCny, 0.5110364)
+    assert.equal(summary.byPlan.alibaba.costCny, 0)
+    assert.equal(summary.byPlan.alibaba.planLabel, '阿里百炼 Coding Plan')
+    near(summary.byModel['deepseek-flash'].costCny, 0.5110364)
+    near(summary.byModel['deepseek-v4.1-flash'].equivalentCny, 0.5110364)
+    assert.equal(summary.byModel['deepseek-v4.1-flash'].costCny, 0)
+  } finally {
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
 test('append-only store: day files, filtering and aggregation', () => {
   const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
   try {
@@ -327,15 +418,16 @@ test('apply: llm/stream usage is priced, written, and reported by tool + HTTP ro
     const calls = readCalls(paths)
     assert.equal(calls.length, 1)
     assert.equal(calls[0].sessionId, 'sess-a')
-    assert.equal(calls[0].tier, 'offPeak')
+    const exp = currentExpectedForAt(calls[0].at)
+    assert.equal(calls[0].tier, exp.tier)
     assert.equal(calls[0].priced, true)
-    near(calls[0].costCny, 0.5110364)
+    near(calls[0].costCny, exp.cost)
 
     const summary = await tool.execute({ period: 'today' })
     assert.equal(summary.calls, 1)
-    near(summary.costCny, 0.5110364)
+    near(summary.costCny, exp.cost)
     assert.deepEqual(summary.poll, DEFAULT_POLL)
-    assert.match(tool.output.render({}, summary)[0].text, /¥0\.5110/)
+    assert.ok(tool.output.render({}, summary)[0].text.includes(exp.text))
 
     let status = 0
     let body = ''
@@ -349,7 +441,7 @@ test('apply: llm/stream usage is priced, written, and reported by tool + HTTP ro
     const parsed = JSON.parse(body)
     assert.equal(parsed.ok, true)
     assert.equal(parsed.calls, 1)
-    near(parsed.costCny, 0.5110364)
+    near(parsed.costCny, exp.cost)
 
     let badStatus = 0
     route.handler({ method: 'POST', url: REPORT_ROUTE }, { writeHead(code) { badStatus = code }, end() {} })
@@ -390,7 +482,7 @@ test('apply: assistant/message fallback bills a step exactly once when the strea
     assert.equal(calls[0].sessionId, 'sess-b')
     assert.equal(calls[0].turn, 1)
     assert.equal(calls[0].step, 1)
-    near(calls[0].costCny, 0.5110364)
+    near(calls[0].costCny, currentExpectedForAt(calls[0].at).cost)
   } finally {
     if (prev === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prev
@@ -468,7 +560,7 @@ test('apply: turn number is captured from step events and TURN_ROUTE filters by 
     assert.equal(ok.status, 200)
     assert.equal(ok.json.ok, true)
     assert.equal(ok.json.calls, 1)
-    near(ok.json.costCny, 0.5110364)
+    near(ok.json.costCny, currentExpectedForAt(calls[0].at).cost)
     const none = await respond(`${TURN_ROUTE}?sessionId=sess-t&turn=4`)
     assert.equal(none.status, 200)
     assert.equal(none.json.calls, 0)
@@ -571,6 +663,46 @@ test('apply: PLATFORM_ROUTE reads official account usage with the DSH account gr
     assert.equal(fetchCalls.length, 2)
   } finally {
     globalThis.fetch = prevFetch
+    if (prev === undefined) delete process.env.DSH_HOME
+    else process.env.DSH_HOME = prev
+    rmSync(home, { recursive: true, force: true })
+  }
+})
+
+test('apply: config.json providers make a subscription call priced as plan equivalent', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'dsh-cost-lite-'))
+  const prev = process.env.DSH_HOME
+  process.env.DSH_HOME = home
+  try {
+    mkdirSync(join(home, 'storages', 'dsh-cost-lite'), { recursive: true })
+    writeFileSync(join(home, 'storages', 'dsh-cost-lite', 'config.json'), JSON.stringify({
+      providers: { alibaba: { label: '阿里百炼 Coding Plan', billing: 'plan', models: { 'deepseek-v4.1-flash': { cacheHit: 0.02, cacheMiss: 1, output: 4 } } } },
+    }))
+    const { ctx, handlers, getTool } = makeCtx()
+    apply(ctx)
+    const stream = handlers.get('llm/stream')
+    const source = () => (async function* () {
+      yield { type: 'usage', usage: USAGE }
+      yield { type: 'finish' }
+    })()
+    for await (const _ of stream({ model: 'deepseek-v4.1-flash', provider: 'alibaba', sessionId: 'sess-plan' }, source)) { /* drain */ }
+    const calls = readCalls(resolvePaths({ DSH_HOME: home }))
+    assert.equal(calls.length, 1)
+    assert.equal(calls[0].provider, 'alibaba')
+    assert.equal(calls[0].billing, 'plan')
+    assert.equal(calls[0].planLabel, '阿里百炼 Coding Plan')
+    assert.equal(calls[0].priced, true)
+    assert.equal(calls[0].costCny, 0)
+    const exp = estimateCost(USAGE, 'deepseek-v4.1-flash', { provider: 'alibaba', atMs: calls[0].at, providers: { alibaba: { label: '阿里百炼 Coding Plan', billing: 'plan', models: { 'deepseek-v4.1-flash': { cacheHit: 0.02, cacheMiss: 1, output: 4 } } } } })
+    near(calls[0].equivalentCny, exp.equivalentCny)
+    const summary = await getTool().execute({ period: 'today' })
+    assert.equal(summary.calls, 1)
+    assert.equal(summary.costCny, 0)
+    near(summary.equivalentCny, exp.equivalentCny)
+    near(summary.totalCny, exp.equivalentCny)
+    assert.equal(summary.byPlan.alibaba.calls, 1)
+    assert.match(getTool().output.render({}, summary)[0].text, /订阅等值/)
+  } finally {
     if (prev === undefined) delete process.env.DSH_HOME
     else process.env.DSH_HOME = prev
     rmSync(home, { recursive: true, force: true })

@@ -10,7 +10,7 @@
 - 每次调用一行 JSON，随时可以用 `grep`/`jq` 审计
 - 内置 DeepSeek 官方 CNY 峰谷价表 + 可选单价覆盖
 
-> 状态：**v0.7.1 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
+> 状态：**v0.8.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
 
 ---
 
@@ -172,6 +172,39 @@ Token：未缓存输入 217,666 · 缓存读取 3,950,720 · 缓存写入 0 · �
 
 - **明暗主题自适应**：暗色下为深蓝液态玻璃；DSH 浅色主题（body 无 `data-ds-dark-theme`）下自动切为磨砂白玻璃 + 深色文字、浅蓝胶囊、较深蓝/青进度条，侧栏卡片与统计弹窗均覆盖。
 
+## 第三方渠道与订阅 Plan（阿里百炼 Coding Plan / MiniMax 等）
+
+默认只给 DeepSeek 官方（provider 含 `deepseek`）按官方价计价；其它 provider 的调用会记 token 但标记未定价。要让订阅类渠道正确入账，在 `config.json` 加 `providers`：
+
+```json
+{
+  "providers": {
+    "alibaba": {
+      "label": "阿里百炼 Coding Plan",
+      "billing": "plan",
+      "match": ["alibaba", "bailian", "dashscope"],
+      "models": {
+        "deepseek-v4.1-flash": { "cacheHit": 0.02, "cacheMiss": 1, "output": 4 }
+      }
+    },
+    "minimax": {
+      "label": "MiniMax 订阅",
+      "billing": "plan",
+      "models": {
+        "*": { "cacheHit": 0.01, "cacheMiss": 0.5, "output": 2 }
+      }
+    }
+  }
+}
+```
+
+- **匹配**：host 上报的 provider id（小写）等于配置键、或包含 `match` / `providers` 数组里任一别名即匹配（最长别名优先）。所以 `alibaba`、`dsh-alibaba`、`dashscope` 之类都能命中。
+- **`billing`**：`"plan"` 表示订阅制——该调用 `costCny = 0`（无按量实付），同时按 `models` 里的列表单价折算 `equivalentCny`（**API 等值，不是实付**）；省略或 `"api"` 则按列表价记 `costCny`，`equivalentCny = 0`。
+- **`models`**：键是模型 id（原始名或规范化名均可，找不到时可用 `"*"` 通配）；单价单位 **CNY / 每百万 token**：`cacheHit`（缓存命中）、`cacheMiss`（未命中，也接受 `input`）、`output`；可选 `cacheWrite`、`reasoning`、`peak`（给了 `peak:true` 时峰价翻倍，或写显式 `peak:{...}`），`peakEnabled` 默认 `false`（订阅通常不分峰谷；设为 `true` 复用 DeepSeek 的峰谷日历）。
+- **账本字段**：每条调用记录 `billing`（`api`/`plan`）、`planId`、`planLabel`、`costCny`（按量实付估算）、`equivalentCny`（订阅等值）、`apiCostCny`。
+- **汇总与界面**：`本机今日` / 弹窗大数字 / 按模型 / 按天·小时图 = `按量 + 订阅等值` 的合计；弹窗顶部注明 `按量 ¥x + 订阅等值 ¥y（API 等值，非实付）`，并新增「订阅方案 · API 等值（非实付）」卡片列出每个 plan 的等值、次数与 token。CLI 报告同样输出「其中：按量… · 订阅等值…」。
+- **未包含**：阿里百炼 / MiniMax 的订阅额度、剩余配额、月费回本倍数需要各厂商额度接口或手填额度，本版尚未接入；`equivalentCny` 只按你配置的模型列表价折算用量价值。未配置的 provider 仍按未定价记录（token 保留、费用 ¥0）。
+
 ## 轮询间隔与官方风控
 
 三类刷新互相独立，单位秒，可在 `config.json` 的 `poll` 中调整（范围有下限保护，改完重载插件/重启 DSH 生效）：
@@ -254,10 +287,9 @@ $DSH_HOME/storages/dsh-cost-lite/
 
 ```sh
 node --test test/*.test.mjs
-# 22 tests: 计价公式、峰谷/周末/节假日、历史档期、Pro、别名、未定价、
-#           覆盖配置、轮询参数归一化、账本聚合、峰谷信息（含上一段起始时间）、按轮过滤、
-#           格式化、插件流钩子、HTTP 路由（report/turn/balance/platform）、兜底去重、
-#           client.js 四槽位、官方今日行/跳转链接与官方对账烟测
+# 26 tests: 计价公式、峰谷/周末/节假日、历史档期、Pro、别名、未定价、
+#           覆盖配置、第三方 providers/订阅 Plan 等值、轮询参数归一化、账本聚合、
+#           峰谷信息、按轮过滤、格式化、插件流钩子、HTTP 路由、兜底去重、client.js 烟测
 ```
 
 目录：

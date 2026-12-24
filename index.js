@@ -158,6 +158,7 @@ export function accountCall({ paths, pricing, usage, meta, now = Date.now }) {
     peakEnabled: pricing?.peakEnabled !== false,
     holidays: Array.isArray(pricing?.holidays) ? pricing.holidays : DEFAULT_HOLIDAYS,
     models: pricing?.models && typeof pricing.models === 'object' ? pricing.models : {},
+    providers: pricing?.providers && typeof pricing.providers === 'object' ? pricing.providers : {},
   }
 
   let estimate = estimateCost(usage, requestedModel, options)
@@ -183,7 +184,12 @@ export function accountCall({ paths, pricing, usage, meta, now = Date.now }) {
     rates: estimate.priced ? estimate.rates : null,
     priceVersion: estimate.priced ? estimate.version : null,
     reason: estimate.priced ? null : estimate.reason,
+    billing: estimate.billing === 'plan' ? 'plan' : 'api',
+    planId: estimate.planId ?? null,
+    planLabel: estimate.planLabel ?? null,
     costCny: estimate.priced ? estimate.costCny : 0,
+    apiCostCny: estimate.priced ? (estimate.apiCostCny ?? estimate.costCny) : 0,
+    equivalentCny: estimate.priced ? (estimate.equivalentCny ?? 0) : 0,
   }
   appendCall(paths, record)
   return record
@@ -197,6 +203,7 @@ export function apply(ctx, _config) {
     peakEnabled: config.peakEnabled !== false,
     holidays: Array.isArray(config.holidays) ? config.holidays : DEFAULT_HOLIDAYS,
     models: config.models && typeof config.models === 'object' ? config.models : {},
+    providers: config.providers && typeof config.providers === 'object' ? config.providers : {},
   }
 
   const account = (usage, meta) => {

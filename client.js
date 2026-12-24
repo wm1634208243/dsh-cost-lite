@@ -195,6 +195,10 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
       return Number.isFinite(n) && n > 0 ? Math.round(n).toLocaleString('en-US') : '0'
     }
 
+    function bucketTotal(bucket) {
+      return (Number(bucket && bucket.costCny) || 0) + (Number(bucket && bucket.equivalentCny) || 0)
+    }
+
     function formatDuration(minutes) {
       const total = Math.max(0, Math.round(minutes))
       if (total < 1) return '不到 1 分钟'
@@ -446,7 +450,7 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
           const rec = snap.reports.today
           const value = rec.value
           const phase = value && value.peak && value.peak.enabled === true ? value.peak : null
-          const todayText = value ? formatCny(value.costCny) : rec.status === 'error' ? '读取失败' : '…'
+          const todayText = value ? formatCny(bucketTotal(value)) : rec.status === 'error' ? '读取失败' : '…'
           const balRec = snap.balance
           const bal = balRec && balRec.value ? balRec.value.balance : null
           const balanceText = bal ? formatBalance(bal) : balRec && balRec.status === 'error' ? '—' : '…'
@@ -470,7 +474,7 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
             phaseText = parts.length ? parts.join(' · ') : (phase.phase === 'peak' ? '高峰时段' : '平价时段')
           }
           const title = value
-            ? `dsh-cost-lite 今日：${value.calls} 次调用，估算 ${formatCny(value.costCny)}（CNY）。点击查看明细；仅统计本机 DSH 账本。`
+            ? `dsh-cost-lite 今日：${value.calls} 次调用，估算 ${formatCny(bucketTotal(value))}（CNY）。点击查看明细；仅统计本机 DSH 账本。`
             : 'dsh-cost-lite：点击查看今日费用明细'
           const open = () => { setState({ open: true }); loadReport(state.period) }
           return h('div', {
@@ -523,15 +527,17 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
         const costRows = data => {
           const entries = Object.entries((data && data.byModel) || {})
           if (!entries.length) return [h('div', { className: 'dcl-empty', key: 'empty' }, '该周期没有按模型的记录。')]
-          const total = Number(data.costCny) || 0
+          const total = bucketTotal(data)
           return entries.slice(0, 8).map(([name, row], index) => {
-            const share = total > 0 ? Math.max(0, Math.min(100, (Number(row.costCny) || 0) / total * 100)) : 0
+            const rowTotal = bucketTotal(row)
+            const share = total > 0 ? Math.max(0, Math.min(100, rowTotal / total * 100)) : 0
             const unpriced = row.unpricedCalls ? ` · 未定价 ${row.unpricedCalls} 次` : ''
+            const eqNote = Number(row.equivalentCny) > 0 ? ' · 含订阅等值' : ''
             return h('div', { className: 'dcl-row', key: `${name}:${index}` },
               h('div', { className: 'dcl-row-head' },
                 h('span', { className: 'dcl-row-name', title: name }, name),
-                h('span', { className: 'dcl-row-cost' }, `${formatCny(row.costCny)} · ${row.calls} 次`)),
-              h('div', { className: 'dcl-row-meta' }, `输入 ${formatInt(row.usage && row.usage.input)} · 缓存读 ${formatInt(row.usage && row.usage.cacheRead)} · 输出 ${formatInt(row.usage && row.usage.output)}${unpriced}`),
+                h('span', { className: 'dcl-row-cost' }, `${formatCny(rowTotal)} · ${row.calls} 次`)),
+              h('div', { className: 'dcl-row-meta' }, `输入 ${formatInt(row.usage && row.usage.input)} · 缓存读 ${formatInt(row.usage && row.usage.cacheRead)} · 输出 ${formatInt(row.usage && row.usage.output)}${unpriced}${eqNote}`),
               h('div', { className: 'dcl-bar' }, h('i', { style: { width: `${share.toFixed(1)}%` } })))
           })
         }
@@ -573,7 +579,7 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
           if (period === 'today') {
             const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
             const byHour = data.byHour || {}
-            const values = hours.map(hour => Number(byHour[hour] && byHour[hour].costCny) || 0)
+            const values = hours.map(hour => bucketTotal(byHour[hour]))
             if (!values.some(v => v > 0)) return null
             return {
               kind: 'area',
@@ -590,7 +596,7 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
           if (days.length === 0) days = Object.keys(byDay).sort()
           if (days.length === 0) return null
           if (days.length > 60) days = days.slice(-60)
-          const values = days.map(d => Number(byDay[d] && byDay[d].costCny) || 0)
+          const values = days.map(d => bucketTotal(byDay[d]))
           if (!values.some(v => v > 0)) return null
           return {
             kind: 'bars',
@@ -731,12 +737,16 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
             children.push(h('div', { className: 'dcl-empty', key: 'state' }, rec.status === 'error' ? `读取失败：${rec.error}` : '正在读取账本…'))
           } else {
             const unpriced = Number(data.unpricedCalls) || 0
+            const eq = Number(data.equivalentCny) || 0
+            const heroNote = eq > 0
+              ? `按量 ${formatCny(data.costCny)} + 订阅等值 ${formatCny(eq)}（API 等值，非实付） · 不等于官方账单 · 调用 `
+              : '估算费用 · 不等于官方账单 · 调用 '
             children.push(h('div', { className: 'dcl-hero', key: 'hero' },
               h('div', { className: 'dcl-hero-main' },
                 h('div', { className: 'dcl-amount-row' },
-                  h('span', { className: 'dcl-amount' }, formatCny(data.costCny)),
+                  h('span', { className: 'dcl-amount' }, formatCny(bucketTotal(data))),
                   h('span', { className: 'dcl-currency' }, 'CNY')),
-                h('div', { className: 'dcl-hero-note' }, '估算费用 · 不等于官方账单 · 调用 ', h('b', null, formatInt(data.calls)), ' 次', unpriced ? ` · 未定价 ${unpriced} 次` : ''))))
+                h('div', { className: 'dcl-hero-note' }, heroNote, h('b', null, formatInt(data.calls)), ' 次', unpriced ? ` · 未定价 ${unpriced} 次` : ''))))
 
             const pText = peakText(data.peak)
             if (pText) {
@@ -763,6 +773,17 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
               h('div', { className: 'dcl-card-glass dcl-panel' },
                 h('div', { className: 'dcl-h' }, '按模型'),
                 ...costRows(data))))
+          }
+
+          const plans = Object.entries((data && data.byPlan) || {})
+          if (plans.length) {
+            children.push(h('div', { className: 'dcl-section dcl-card-glass', key: 'plans' },
+              h('div', { className: 'dcl-h' }, '订阅方案 · API 等值（非实付）'),
+              ...plans.map(([id, row]) => h('div', { className: 'dcl-row', key: id },
+                h('div', { className: 'dcl-row-head' },
+                  h('span', { className: 'dcl-row-name', title: row.planLabel || id }, row.planLabel || id),
+                  h('span', { className: 'dcl-row-cost' }, `${formatCny(row.equivalentCny)} 等值 · ${row.calls} 次`)),
+                h('div', { className: 'dcl-row-meta' }, `按量实付 ${formatCny(row.costCny)} · 输入 ${formatInt(row.usage && row.usage.input)} · 缓存读 ${formatInt(row.usage && row.usage.cacheRead)} · 输出 ${formatInt(row.usage && row.usage.output)}`)))))
           }
 
           const platform = snap.platform && snap.platform.value ? snap.platform.value.platform : null
@@ -807,10 +828,10 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
           const rec = snap.turns[key]
           const value = rec && rec.value
           if (!value || !(value.calls > 0)) return null
-          const text = `本轮 ${formatCny(value.costCny)} · ${value.calls} 次调用`
+          const text = `本轮 ${formatCny(bucketTotal(value))} · ${value.calls} 次调用`
           return h('span', {
             className: 'dcl-turn',
-            title: `dsh-cost-lite：本轮 ${value.calls} 次调用，估算 ${formatCny(value.costCny)}（CNY，仅本机 DSH 账本）`,
+            title: `dsh-cost-lite：本轮 ${value.calls} 次调用，估算 ${formatCny(bucketTotal(value))}（CNY，仅本机 DSH 账本）`,
           }, text)
         }
 
@@ -822,10 +843,10 @@ body:not([data-ds-dark-theme]) .dcl-err{color:#b91c1c}
           const rec = snap.sessions[sessionId]
           const value = rec && rec.value
           if (!value) return null
-          const text = `本会话 ${formatCny(value.costCny)} · ${value.calls} 次`
+          const text = `本会话 ${formatCny(bucketTotal(value))} · ${value.calls} 次`
           return h('span', {
             className: 'dcl-dock',
-            title: `dsh-cost-lite：本会话累计 ${value.calls} 次调用，估算 ${formatCny(value.costCny)}（CNY，仅本机 DSH 账本）`,
+            title: `dsh-cost-lite：本会话累计 ${value.calls} 次调用，估算 ${formatCny(bucketTotal(value))}（CNY，仅本机 DSH 账本）`,
           }, text)
         }
 
