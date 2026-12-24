@@ -57,43 +57,71 @@ window.__ModuleLoader__.load({
 .dcl-side[data-phase="peak"] .dcl-side-phase{color:rgba(253,230,138,.9)}
 .dcl-ext{color:#7dd3fc;text-decoration:none;cursor:pointer;font-weight:500;font-size:11.5px;transition:color .15s ease}
 .dcl-ext:hover{color:#bae6fd;text-decoration:underline}
-.dcl-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--dsw-alias-bg-mask-1,rgba(0,0,0,.32));backdrop-filter:var(--dsw-mask-blur,none)}
-.dcl-card{box-sizing:border-box;display:flex;flex-direction:column;width:min(580px,100%);max-height:min(760px,calc(100vh - 48px));overflow:auto;padding:20px;border:1px solid var(--dsw-alias-border-l4,rgba(0,0,0,.16));border-radius:var(--dsw-radius-panel,16px);background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.18))}
-.dcl-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.dcl-title{margin:0;font-size:16px;line-height:24px;font-weight:600}
-.dcl-close{flex:none;width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#777);font:inherit;font-size:18px;line-height:24px;cursor:pointer}
-.dcl-close:hover{background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-2))}
-.dcl-tabs{display:flex;gap:4px;margin-top:14px;padding:3px;width:max-content;border-radius:9px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12))}
-.dcl-tab{padding:4px 12px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#777);font:inherit;font-size:12px;line-height:18px;cursor:pointer}
-.dcl-tab[data-active="true"]{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111);box-shadow:0 1px 2px rgba(0,0,0,.16)}
-.dcl-total{display:flex;align-items:baseline;gap:10px;margin-top:16px;flex-wrap:wrap}
-.dcl-amount{font-size:28px;line-height:36px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.dcl-sub{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#777)}
-.dcl-peak{display:inline-flex;align-items:center;gap:6px;margin-top:10px;padding:4px 10px;width:max-content;max-width:100%;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.28));border-radius:999px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,#666)}
-.dcl-peak[data-phase="peak"]{border-color:var(--dsw-alias-state-warn-primary,#d97706);color:var(--dsw-alias-state-warn-primary,#b45309)}
-.dcl-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex:none}
-.dcl-section{margin-top:16px}
-.dcl-h{margin:0 0 8px;font-size:12px;line-height:16px;font-weight:500;color:var(--dsw-alias-label-secondary,#777)}
-.dcl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
-.dcl-stat{min-width:0;padding:8px 10px;border:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.2));border-radius:8px}
-.dcl-stat-label{font-size:11px;line-height:15px;color:var(--dsw-alias-label-secondary,#777)}
-.dcl-stat-value{margin-top:2px;font-size:13px;line-height:19px;font-weight:500;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.dcl-row{padding:7px 0;border-bottom:1px dashed var(--dsw-alias-border-subtle,rgba(127,127,127,.22))}
-.dcl-row:last-child{border-bottom:0}
+.dcl-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(4,8,18,.56);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.dcl-card{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:min(720px,100%);max-height:min(860px,calc(100vh - 48px));overflow:auto;padding:20px 22px 16px;border-radius:24px;border:1px solid rgba(255,255,255,.14);background:linear-gradient(155deg,rgba(30,41,59,.94) 0%,rgba(15,23,42,.96) 45%,rgba(12,34,48,.94) 100%);color:#e2e8f0;box-shadow:0 28px 80px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.18);-webkit-backdrop-filter:blur(30px) saturate(160%);backdrop-filter:blur(30px) saturate(160%)}
+.dcl-card::before{content:"";position:absolute;inset:0;border-radius:24px;pointer-events:none;background:radial-gradient(420px 180px at 8% 0%,rgba(99,102,241,.22),transparent 70%),radial-gradient(420px 200px at 100% 100%,rgba(20,184,166,.16),transparent 70%);z-index:0}
+.dcl-card > *{position:relative;z-index:1}
+.dcl-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dcl-head-left{display:flex;align-items:center;gap:10px;min-width:0}
+.dcl-mark-lg{width:30px;height:30px;padding:5px 4px 4px;gap:2px;border-radius:9px}
+.dcl-mark-lg i{width:4.2px;border-radius:2px 2px 1.2px 1.2px}
+.dcl-mark-lg i:nth-child(1){height:8px}
+.dcl-mark-lg i:nth-child(2){height:12px}
+.dcl-mark-lg i:nth-child(3){height:16px}
+.dcl-title{margin:0;font-size:17px;line-height:24px;font-weight:650;letter-spacing:.01em;color:#f8fafc}
+.dcl-head-sub{font-size:11px;line-height:16px;color:rgba(148,163,184,.9);margin-top:2px}
+.dcl-close{flex:none;width:30px;height:30px;border:1px solid rgba(255,255,255,.12);border-radius:10px;background:rgba(255,255,255,.06);color:rgba(226,232,240,.8);font:inherit;font-size:18px;line-height:24px;cursor:pointer;transition:background .15s ease,color .15s ease}
+.dcl-close:hover{background:rgba(255,255,255,.14);color:#fff}
+.dcl-tabs{display:inline-flex;gap:4px;margin-top:16px;padding:4px;width:max-content;border-radius:12px;background:rgba(15,23,42,.55);border:1px solid rgba(255,255,255,.08);box-shadow:inset 0 1px 2px rgba(0,0,0,.25)}
+.dcl-tab{padding:5px 16px;border:0;border-radius:8px;background:transparent;color:rgba(203,213,225,.7);font:inherit;font-size:12.5px;line-height:18px;font-weight:500;cursor:pointer;transition:all .15s ease}
+.dcl-tab:hover{color:#fff}
+.dcl-tab[data-active="true"]{background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,.07));color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 6px rgba(0,0,0,.25)}
+.dcl-hero{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 20px;margin-top:18px}
+.dcl-hero-main{min-width:0}
+.dcl-amount-row{display:flex;align-items:baseline;gap:8px}
+.dcl-amount{font-size:40px;line-height:46px;font-weight:700;letter-spacing:-.035em;font-variant-numeric:tabular-nums;background:linear-gradient(180deg,#ffffff 20%,#bae6fd 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 12px rgba(56,189,248,.25))}
+.dcl-currency{font-size:13px;font-weight:600;color:rgba(125,211,252,.9);letter-spacing:.04em}
+.dcl-hero-note{font-size:12px;line-height:18px;color:rgba(148,163,184,.92);margin-top:2px}
+.dcl-hero-note b{color:#f1f5f9;font-weight:600}
+.dcl-peak{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:5px 11px;width:max-content;max-width:100%;border:1px solid rgba(125,211,252,.22);border-radius:999px;background:rgba(56,189,248,.08);font-size:11.5px;line-height:16px;color:#bae6fd}
+.dcl-peak[data-phase="peak"]{border-color:rgba(251,191,36,.28);background:rgba(245,158,11,.09);color:#fde68a}
+.dcl-dot{width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor;flex:none}
+.dcl-section{margin-top:14px}
+.dcl-card-glass{padding:13px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.dcl-h{margin:0 0 8px;font-size:11.5px;line-height:16px;font-weight:600;letter-spacing:.04em;color:rgba(148,163,184,.9)}
+.dcl-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+.dcl-panel{min-width:0}
+@media (max-width:560px){.dcl-two{grid-template-columns:1fr}}
+.dcl-chart{margin-top:2px}
+.dcl-chart svg{display:block;width:100%;height:auto;overflow:visible}
+.dcl-chart-grid{stroke:rgba(255,255,255,.08);stroke-width:1;stroke-dasharray:3 5}
+.dcl-chart-label{fill:rgba(148,163,184,.75);font-size:10px;font-family:inherit;font-variant-numeric:tabular-nums}
+.dcl-chart-max{font-size:11px;line-height:16px;color:rgba(148,163,184,.8);font-variant-numeric:tabular-nums}
+.dcl-donut-wrap{display:flex;align-items:center;gap:14px}
+.dcl-donut{position:relative;flex:none;width:118px;height:118px}
+.dcl-donut svg{display:block;width:100%;height:100%}
+.dcl-donut-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.dcl-donut-value{font-size:19px;line-height:24px;font-weight:700;color:#f8fafc;font-variant-numeric:tabular-nums}
+.dcl-donut-caption{font-size:10px;line-height:14px;color:rgba(148,163,184,.8);margin-top:1px}
+.dcl-legend{flex:1;min-width:0;display:flex;flex-direction:column;gap:7px}
+.dcl-legend-row{display:grid;grid-template-columns:8px minmax(0,1fr) auto auto;align-items:center;gap:5px;font-size:11px;line-height:16px}
+.dcl-legend-dot{width:7px;height:7px;border-radius:2px}
+.dcl-legend-name{color:rgba(203,213,225,.85);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dcl-legend-value{color:#f1f5f9;font-variant-numeric:tabular-nums}
+.dcl-legend-pct{color:rgba(148,163,184,.8);font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
+.dcl-row{padding:8px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
+.dcl-row:last-child{border-bottom:0;padding-bottom:0}
 .dcl-row-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
-.dcl-row-name{min-width:0;font-size:13px;line-height:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dcl-row-cost{flex:none;font-size:13px;line-height:18px;font-variant-numeric:tabular-nums}
-.dcl-row-meta{margin-top:2px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#777)}
-.dcl-bar{height:4px;margin-top:5px;border-radius:999px;background:var(--dsw-alias-border-subtle,rgba(127,127,127,.18));overflow:hidden}
-.dcl-bar > i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-accent-primary,#0d9488);opacity:.85}
-.dcl-days{display:flex;align-items:flex-end;gap:10px;height:82px;padding:4px 2px 0}
-.dcl-day{flex:1 1 0;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px}
-.dcl-daybar{width:100%;max-width:30px;min-height:2px;border-radius:4px 4px 2px 2px;background:var(--dsw-alias-accent-primary,#0d9488);opacity:.78}
-.dcl-daylabel{font-size:10px;line-height:13px;color:var(--dsw-alias-label-secondary,#888);white-space:nowrap;font-variant-numeric:tabular-nums}
-.dcl-foot{margin-top:14px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-subtle,rgba(127,127,127,.18));font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#888)}
-.dcl-link{padding:0;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer}
-.dcl-err{font-size:12px;line-height:18px;color:var(--dsw-alias-state-error-primary,#c0392b)}
-.dcl-empty{padding:18px 0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,#777)}
+.dcl-row-name{min-width:0;font-size:12.5px;line-height:18px;font-weight:500;color:#f1f5f9;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dcl-row-cost{flex:none;font-size:12.5px;line-height:18px;font-variant-numeric:tabular-nums;color:#e2e8f0}
+.dcl-row-meta{margin-top:3px;font-size:11px;line-height:16px;color:rgba(148,163,184,.82)}
+.dcl-bar{height:4px;margin-top:6px;border-radius:999px;background:rgba(148,163,184,.14);overflow:hidden}
+.dcl-bar > i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#38bdf8,#818cf8);box-shadow:0 0 8px rgba(56,189,248,.35)}
+.dcl-foot{margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,.08);font-size:10.5px;line-height:16px;color:rgba(148,163,184,.72)}
+.dcl-link{padding:0;border:0;background:transparent;color:#7dd3fc;font:inherit;text-decoration:none;cursor:pointer}
+.dcl-link:hover{color:#bae6fd;text-decoration:underline}
+.dcl-err{font-size:12px;line-height:18px;color:#fca5a5}
+.dcl-empty{padding:16px 0;font-size:12.5px;line-height:20px;color:rgba(148,163,184,.78)}
 .dcl-turn{margin-top:2px;font-size:11px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);font-variant-numeric:tabular-nums;white-space:nowrap}
 .dcl-dock{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:16px;color:var(--dsw-alias-label-secondary,#777);font-variant-numeric:tabular-nums;white-space:nowrap}
 `
@@ -450,20 +478,169 @@ window.__ModuleLoader__.load({
           })
         }
 
-        const dayBars = data => {
-          const entries = Object.entries((data && data.byDay) || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1))
-          if (entries.length < 2) return null
-          const values = entries.map(([, row]) => Number(row.costCny) || 0)
-          const max = Math.max(...values, 0.0000001)
-          return h('div', { className: 'dcl-section' },
-            h('div', { className: 'dcl-h' }, '按天趋势'),
-            h('div', { className: 'dcl-days' }, entries.map(([day, row]) => {
-              const value = Number(row.costCny) || 0
-              const height = Math.max(2, Math.round(value / max * 54))
-              return h('div', { className: 'dcl-day', key: day, title: `${day} · ${formatCny(value)} · ${row.calls} 次` },
-                h('div', { className: 'dcl-daybar', style: { height: `${height}px` } }),
-                h('div', { className: 'dcl-daylabel' }, day.slice(5)))
-            })))
+        function niceMax(value) {
+          const v = Number(value) || 0
+          if (v <= 0) return 1
+          const exp = Math.floor(Math.log10(v))
+          const f = v / Math.pow(10, exp)
+          const nf = f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10
+          return nf * Math.pow(10, exp)
+        }
+
+        function eachDay(fromDay, toDay) {
+          const out = []
+          if (!fromDay || !toDay) return out
+          const t = new Date(`${fromDay}T00:00:00Z`)
+          const end = new Date(`${toDay}T00:00:00Z`)
+          if (!Number.isFinite(t.getTime()) || !Number.isFinite(end.getTime())) return out
+          while (t <= end && out.length < 370) {
+            out.push(t.toISOString().slice(0, 10))
+            t.setUTCDate(t.getUTCDate() + 1)
+          }
+          return out
+        }
+
+        function labelIndices(n, maxLabels = 7) {
+          if (n <= 0) return []
+          if (n <= maxLabels) return Array.from({ length: n }, (_, i) => i)
+          const out = []
+          const step = Math.ceil((n - 1) / (maxLabels - 1))
+          for (let i = 0; i < n; i += step) out.push(i)
+          if (out[out.length - 1] !== n - 1) out.push(n - 1)
+          return out
+        }
+
+        function buildChartModel(data, period) {
+          if (!data) return null
+          if (period === 'today') {
+            const hours = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0'))
+            const byHour = data.byHour || {}
+            const values = hours.map(hour => Number(byHour[hour] && byHour[hour].costCny) || 0)
+            if (!values.some(v => v > 0)) return null
+            return {
+              kind: 'area',
+              title: '费用趋势 · 今日按小时',
+              labels: hours.map(h => `${h}:00`),
+              values,
+              titles: hours.map((h, i) => `${h}:00 · ${formatCny(values[i])} · ${byHour[h] ? byHour[h].calls : 0} 次`),
+              xLabelIdx: [0, 6, 12, 18, 23],
+            }
+          }
+          const byDay = data.byDay || {}
+          let days = []
+          if (data.range && data.range.fromDay && data.range.toDay) days = eachDay(data.range.fromDay, data.range.toDay)
+          if (days.length === 0) days = Object.keys(byDay).sort()
+          if (days.length === 0) return null
+          if (days.length > 60) days = days.slice(-60)
+          const values = days.map(d => Number(byDay[d] && byDay[d].costCny) || 0)
+          if (!values.some(v => v > 0)) return null
+          return {
+            kind: 'bars',
+            title: period === '7d' ? '按天趋势 · 近 7 天' : '按天趋势 · 全部',
+            labels: days,
+            values,
+            titles: days.map((d, i) => `${d} · ${formatCny(values[i])} · ${byDay[d] ? byDay[d].calls : 0} 次`),
+            xLabelIdx: labelIndices(days.length, 7),
+          }
+        }
+
+        function renderChart(model) {
+          if (!model) return h('div', { className: 'dcl-empty' }, '该周期暂无费用数据')
+          const W = 520
+          const H = 176
+          const padL = 8
+          const padR = 8
+          const padT = 16
+          const padB = 24
+          const plotW = W - padL - padR
+          const plotH = H - padT - padB
+          const n = model.values.length
+          const max = niceMax(Math.max(...model.values))
+          const yOf = v => padT + plotH - (v / max) * plotH
+          const grid = [0, 0.5, 1].map(k => h('line', {
+            key: `grid${k}`, x1: padL, x2: W - padR, y1: padT + plotH - plotH * k, y2: padT + plotH - plotH * k, className: 'dcl-chart-grid',
+          }))
+          const marks = []
+          if (model.kind === 'area') {
+            const step = n > 1 ? plotW / (n - 1) : 0
+            const xOf = i => padL + (n > 1 ? i * step : plotW / 2)
+            const pts = model.values.map((v, i) => [xOf(i), yOf(v)])
+            const line = pts.map(([px, py], i) => `${i ? 'L' : 'M'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ')
+            const area = `${line} L${pts[n - 1][0].toFixed(1)} ${padT + plotH} L${pts[0][0].toFixed(1)} ${padT + plotH} Z`
+            marks.push(h('path', { key: 'area', d: area, fill: 'url(#dclChartFill)' }))
+            marks.push(h('path', { key: 'line', d: line, fill: 'none', stroke: 'url(#dclChartStroke)', strokeWidth: 2.4, strokeLinecap: 'round', strokeLinejoin: 'round' }))
+            model.values.forEach((v, i) => {
+              if (v > 0) marks.push(h('g', { key: `pt${i}` }, h('title', null, model.titles[i]), h('circle', { cx: pts[i][0], cy: pts[i][1], r: 3.1, fill: '#0b1220', stroke: '#7dd3fc', strokeWidth: 2 })))
+            })
+          } else {
+            const bw = Math.min(26, Math.max(3, (plotW / n) * 0.48))
+            model.values.forEach((v, i) => {
+              const cx = padL + (i + 0.5) * plotW / n
+              const yy = yOf(v)
+              const barH = v > 0 ? Math.max(3, padT + plotH - yy) : 1.5
+              marks.push(h('g', { key: `bar${i}` }, h('title', null, model.titles[i]),
+                h('rect', { x: cx - bw / 2, y: v > 0 ? yy : padT + plotH - 1.5, width: bw, height: barH, rx: Math.min(4, bw / 2), fill: v > 0 ? 'url(#dclChartBars)' : 'rgba(148,163,184,.22)' })))
+            })
+          }
+          const xLabels = model.xLabelIdx.filter(i => i >= 0 && i < n).map(i => {
+            const pos = model.kind === 'area' ? padL + (n > 1 ? (i / (n - 1)) * plotW : plotW / 2) : padL + ((i + 0.5) / n) * plotW
+            const anchor = model.kind === 'area' ? (i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle') : 'middle'
+            const text = model.kind === 'area' ? model.labels[i] : model.labels[i].slice(5)
+            return h('text', { key: `xl${i}`, x: pos, y: H - 7, textAnchor: anchor, className: 'dcl-chart-label' }, text)
+          })
+          return h('div', { className: 'dcl-chart' },
+            h('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': model.title },
+              h('defs', null,
+                h('linearGradient', { id: 'dclChartFill', x1: '0', y1: '0', x2: '0', y2: '1' },
+                  h('stop', { offset: '0', stopColor: '#60a5fa', stopOpacity: '0.46' }),
+                  h('stop', { offset: '1', stopColor: '#60a5fa', stopOpacity: '0.02' })),
+                h('linearGradient', { id: 'dclChartStroke', x1: '0', y1: '0', x2: '1', y2: '0' },
+                  h('stop', { offset: '0', stopColor: '#60a5fa' }),
+                  h('stop', { offset: '0.5', stopColor: '#818cf8' }),
+                  h('stop', { offset: '1', stopColor: '#22d3ee' })),
+                h('linearGradient', { id: 'dclChartBars', x1: '0', y1: '0', x2: '0', y2: '1' },
+                  h('stop', { offset: '0', stopColor: '#38bdf8' }),
+                  h('stop', { offset: '1', stopColor: '#6366f1', stopOpacity: '0.78' }))),
+              ...grid, ...marks, ...xLabels))
+        }
+
+        function renderDonut(data) {
+          const u = (data && data.usage) || {}
+          const parts = [
+            { key: 'cacheRead', label: '缓存读取', value: Number(u.cacheRead) || 0, color: '#38bdf8' },
+            { key: 'input', label: '未缓存输入', value: Number(u.input) || 0, color: '#818cf8' },
+            { key: 'output', label: '输出', value: Number(u.output) || 0, color: '#34d399' },
+            { key: 'cacheWrite', label: '缓存写入', value: Number(u.cacheWrite) || 0, color: '#fbbf24' },
+          ].filter(p => p.value > 0)
+          const total = parts.reduce((acc, p) => acc + p.value, 0)
+          const totalIn = (Number(u.input) || 0) + (Number(u.cacheRead) || 0) + (Number(u.cacheWrite) || 0)
+          const hitRate = totalIn > 0 ? `${((Number(u.cacheRead) || 0) / totalIn * 100).toFixed(1)}%` : '—'
+          const R = 42
+          const C = 2 * Math.PI * R
+          let offset = 0
+          const segs = parts.map(p => {
+            const len = total > 0 ? (p.value / total) * C : 0
+            const seg = h('circle', {
+              key: p.key, cx: 60, cy: 60, r: R, fill: 'none', stroke: p.color, strokeWidth: 12,
+              strokeDasharray: `${Math.max(0, len - 2)} ${C - Math.max(0, len - 2)}`,
+              strokeDashoffset: -offset, transform: 'rotate(-90 60 60)',
+            })
+            offset += len
+            return seg
+          })
+          return h('div', { className: 'dcl-donut-wrap' },
+            h('div', { className: 'dcl-donut' },
+              h('svg', { viewBox: '0 0 120 120', role: 'img', 'aria-label': 'Token 构成' },
+                h('circle', { cx: 60, cy: 60, r: R, fill: 'none', stroke: 'rgba(148,163,184,.15)', strokeWidth: 12 }),
+                ...segs),
+              h('div', { className: 'dcl-donut-center' },
+                h('div', { className: 'dcl-donut-value' }, hitRate),
+                h('div', { className: 'dcl-donut-caption' }, '缓存命中率'))),
+            h('div', { className: 'dcl-legend' }, parts.map(p => h('div', { className: 'dcl-legend-row', key: p.key },
+              h('span', { className: 'dcl-legend-dot', style: { background: p.color } }),
+              h('span', { className: 'dcl-legend-name' }, p.label),
+              h('span', { className: 'dcl-legend-value' }, formatInt(p.value)),
+              h('span', { className: 'dcl-legend-pct' }, total > 0 ? `${(p.value / total * 100).toFixed(1)}%` : '0%')))))
         }
 
         const CostDialog = () => {
@@ -478,7 +655,11 @@ window.__ModuleLoader__.load({
           const children = []
 
           children.push(h('div', { className: 'dcl-head', key: 'head' },
-            h('h2', { className: 'dcl-title' }, 'DSH Cost Lite · 费用账本'),
+            h('div', { className: 'dcl-head-left' },
+              h('span', { className: 'dcl-mark dcl-mark-lg', 'aria-hidden': true }, h('i'), h('i'), h('i')),
+              h('div', null,
+                h('h2', { className: 'dcl-title' }, 'DSH Cost Lite · 费用账本'),
+                h('div', { className: 'dcl-head-sub' }, '本机 DSH 账本估算 · 官方平台对账'))),
             h('button', { type: 'button', className: 'dcl-close', onClick: close, 'aria-label': '关闭', title: '关闭' }, '×')))
 
           children.push(h('div', { className: 'dcl-tabs', key: 'tabs', role: 'tablist' },
@@ -492,10 +673,12 @@ window.__ModuleLoader__.load({
             children.push(h('div', { className: 'dcl-empty', key: 'state' }, rec.status === 'error' ? `读取失败：${rec.error}` : '正在读取账本…'))
           } else {
             const unpriced = Number(data.unpricedCalls) || 0
-            children.push(h('div', { className: 'dcl-total', key: 'total' },
-              h('span', { className: 'dcl-amount' }, formatCny(data.costCny)),
-              h('span', { className: 'dcl-sub' }, `CNY · 估算费用，不等于官方账单`),
-              h('span', { className: 'dcl-sub' }, `调用 ${formatInt(data.calls)} 次${unpriced ? ` · 未定价 ${unpriced} 次` : ''}`)))
+            children.push(h('div', { className: 'dcl-hero', key: 'hero' },
+              h('div', { className: 'dcl-hero-main' },
+                h('div', { className: 'dcl-amount-row' },
+                  h('span', { className: 'dcl-amount' }, formatCny(data.costCny)),
+                  h('span', { className: 'dcl-currency' }, 'CNY')),
+                h('div', { className: 'dcl-hero-note' }, '估算费用 · 不等于官方账单 · 调用 ', h('b', null, formatInt(data.calls)), ' 次', unpriced ? ` · 未定价 ${unpriced} 次` : ''))))
 
             const pText = peakText(data.peak)
             if (pText) {
@@ -508,50 +691,41 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'dcl-dot' }), `当前计价：${pText}${suffix}`))
             }
 
-            const u = data.usage || {}
-            const totalIn = (Number(u.input) || 0) + (Number(u.cacheRead) || 0) + (Number(u.cacheWrite) || 0)
-            const hitRate = totalIn > 0 ? `${((Number(u.cacheRead) || 0) / totalIn * 100).toFixed(1)}%` : '—'
-            const stats = [
-              ['未缓存输入', formatInt(u.input)],
-              ['缓存读取', formatInt(u.cacheRead)],
-              ['缓存写入', formatInt(u.cacheWrite)],
-              ['输出', formatInt(u.output)],
-              ['缓存命中率', hitRate],
-            ]
-            children.push(h('div', { className: 'dcl-section', key: 'tokens' },
-              h('div', { className: 'dcl-h' }, 'Token 构成'),
-              h('div', { className: 'dcl-grid' }, stats.map(([label, value]) => h('div', { className: 'dcl-stat', key: label },
-                h('div', { className: 'dcl-stat-label' }, label),
-                h('div', { className: 'dcl-stat-value' }, value))))))
+            const chartModel = buildChartModel(data, period)
+            children.push(h('div', { className: 'dcl-section dcl-card-glass', key: 'trend' },
+              h('div', { style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '10px' } },
+                h('div', { className: 'dcl-h' }, chartModel ? chartModel.title : '费用趋势'),
+                chartModel ? h('div', { className: 'dcl-chart-max' }, `峰值 ${formatCny(Math.max(...chartModel.values))}`) : null),
+              chartModel ? renderChart(chartModel) : h('div', { className: 'dcl-empty' }, '该周期暂无费用数据')))
 
-            children.push(h('div', { className: 'dcl-section', key: 'models' },
-              h('div', { className: 'dcl-h' }, '按模型'),
-              ...costRows(data)))
-
-            const bars = dayBars(data)
-            if (bars) children.push(h('div', { key: 'days-wrap' }, bars))
+            children.push(h('div', { className: 'dcl-two', key: 'two' },
+              h('div', { className: 'dcl-card-glass dcl-panel' },
+                h('div', { className: 'dcl-h' }, 'Token 构成'),
+                renderDonut(data)),
+              h('div', { className: 'dcl-card-glass dcl-panel' },
+                h('div', { className: 'dcl-h' }, '按模型'),
+                ...costRows(data))))
           }
 
           const platform = snap.platform && snap.platform.value ? snap.platform.value.platform : null
-          if (platform) {
-            const diff = (Number(platform.costCny) || 0) - (Number(data && data.costCny) || 0)
-            const diffText = diff >= 0 ? `+${formatCny(diff)}` : `-${formatCny(-diff)}`
-            children.push(h('div', { className: 'dcl-section', key: 'platform' },
-              h('div', { className: 'dcl-h' }, '官方平台 · 今日（账号全量）'),
-              h('div', { className: 'dcl-row-meta' },
-                `官方消费 ${formatCny(platform.costCny)} · ${formatInt(platform.requests)} 次 · ${formatInt(platform.tokens)} tokens`),
-              h('div', { className: 'dcl-row-meta' },
+          if (platform || (snap.platform && snap.platform.status === 'error')) {
+            const platChildren = [h('div', { className: 'dcl-h', key: 'h' }, '官方平台 · 今日（账号全量）')]
+            if (platform) {
+              const diff = (Number(platform.costCny) || 0) - (Number(data && data.costCny) || 0)
+              const diffText = diff >= 0 ? `+${formatCny(diff)}` : `-${formatCny(-diff)}`
+              platChildren.push(h('div', { className: 'dcl-row-meta', key: 'stats' },
+                `官方消费 ${formatCny(platform.costCny)} · ${formatInt(platform.requests)} 次 · ${formatInt(platform.tokens)} tokens`))
+              platChildren.push(h('div', { className: 'dcl-row-meta', key: 'diff' },
                 period === 'today'
                   ? `本机估算与官方差额 ${diffText}；官方为账号级全量（含其他客户端、插件启用前、峰值时段用量），本机只统计 DSH 账本。`
-                  : '官方为今日账号级全量；切换「今日」页签可与本机估算对比差额。'),
-              h('div', { className: 'dcl-row-meta' },
-                h('a', { className: 'dcl-link', href: OFFICIAL_USAGE_URL, target: '_blank', rel: 'noopener noreferrer' }, '打开官方用量信息页面 ↗'))))
-          } else if (snap.platform && snap.platform.status === 'error') {
-            children.push(h('div', { className: 'dcl-section', key: 'platform' },
-              h('div', { className: 'dcl-h' }, '官方平台 · 今日'),
-              h('div', { className: 'dcl-row-meta' }, `官方用量不可用：${snap.platform.error || '未登录 DeepSeek 账号'}`),
-              h('div', { className: 'dcl-row-meta' },
-                h('a', { className: 'dcl-link', href: OFFICIAL_USAGE_URL, target: '_blank', rel: 'noopener noreferrer' }, '打开官方用量信息页面 ↗'))))
+                  : '官方为今日账号级全量；切换「今日」页签可与本机估算对比差额。'))
+            } else {
+              platChildren.push(h('div', { className: 'dcl-row-meta', key: 'err' },
+                `官方用量不可用：${(snap.platform && snap.platform.error) || '未登录 DeepSeek 账号'}`))
+            }
+            platChildren.push(h('div', { className: 'dcl-row-meta', key: 'link' },
+              h('a', { className: 'dcl-link', href: OFFICIAL_USAGE_URL, target: '_blank', rel: 'noopener noreferrer' }, '打开官方用量信息页面 ↗')))
+            children.push(h('div', { className: 'dcl-section dcl-card-glass', key: 'platform' }, ...platChildren))
           }
 
           children.push(h('div', { className: 'dcl-foot', key: 'foot' },
@@ -560,8 +734,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'dcl-link', onClick: () => loadReport(period, true) }, '立即刷新')))
 
           return h('div', {
-            className: 'dcl-overlay',
-            key: 'dcl-overlay',
+            className: 'dcl-overlay', key: 'dcl-overlay',
             onMouseDown: event => { if (event.target === event.currentTarget) close() },
           }, h('div', { className: 'dcl-card', role: 'dialog', 'aria-modal': true, 'aria-label': 'DSH Cost Lite 费用明细' }, children))
         }

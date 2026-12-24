@@ -10,6 +10,10 @@ const TODAY = {
     'deepseek-flash': { calls: 3, unpricedCalls: 0, costCny: 0.2398, usage: { input: 100, cacheRead: 500, cacheWrite: 0, output: 200, reasoning: 0 } },
   },
   byDay: { '2026-12-24': { calls: 3, unpricedCalls: 0, costCny: 0.2398 } },
+  byHour: {
+    '09': { calls: 1, unpricedCalls: 0, costCny: 0.1 },
+    '13': { calls: 2, unpricedCalls: 0, costCny: 0.1398 },
+  },
 }
 
 const WEEK = {
@@ -152,6 +156,20 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     assert.match(allText, /当前计价：平价/)
     assert.match(allText, /缓存命中率/)
     assert.match(allText, /83\.3%/) // 500 / (100 + 500)
+    assert.match(allText, /费用趋势 · 今日按小时/)
+    const chartSvg = findElement(tree, n => n.type === 'svg' && n.props && n.props.role === 'img')
+    assert.ok(chartSvg)
+    const areaPath = findElement(tree, n => n.type === 'path' && n.props && typeof n.props.d === 'string' && n.props.fill === 'url(#dclChartFill)')
+    assert.ok(areaPath)
+    const donutCircles = []
+    const collect = (node, pred, out) => {
+      if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) { for (const c of node) collect(c, pred, out); return }
+      if (pred(node)) out.push(node)
+      for (const c of node.children || []) collect(c, pred, out)
+    }
+    collect(tree, n => n.type === 'circle' && typeof n.props.strokeDasharray === 'string', donutCircles)
+    assert.equal(donutCircles.length, 3) // cacheRead, input, output
     assert.equal(tree.props.onMouseDown !== undefined, true)
 
     // --- switch to 7d tab, should fetch and render trend bars ---
@@ -162,8 +180,11 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     const weekTree = dialog()
     const weekText = textOf(weekTree)
     assert.match(weekText, /¥0\.5000/)
-    assert.match(weekText, /按天趋势/)
+    assert.match(weekText, /按天趋势 · 近 7 天/)
     assert.match(weekText, /other-model/)
+    const bars = []
+    collect(weekTree, n => n.type === 'rect' && n.props && typeof n.props.rx === 'number' && n.props.height !== undefined, bars)
+    assert.ok(bars.length >= 2)
     assert.match(weekText, /未定价 1 次/)
     assert.ok(fetchCalls.includes('/dsh-cost-lite/report?period=7d'))
 

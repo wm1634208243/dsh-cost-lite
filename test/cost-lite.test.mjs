@@ -192,6 +192,8 @@ test('summarize includes peak state and filters by turn number', () => {
     const all = summarize(calls, { period: 'total', now: OFFPEAK, sessionId: 's1' })
     assert.equal(all.calls, 2)
     assert.equal(all.peak.phase, 'offPeak')
+    const localHour = String(new Date(OFFPEAK).getHours()).padStart(2, '0')
+    assert.equal(all.byHour[localHour].calls, 2)
     const turn2 = summarize(calls, { period: 'total', now: OFFPEAK, sessionId: 's1', turn: 2 })
     assert.equal(turn2.calls, 1)
     assert.equal(turn2.turn, 2)

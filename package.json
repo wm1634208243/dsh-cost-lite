@@ -1,7 +1,7 @@
 {
   "name": "dsh-cost-lite",
-  "version": "0.6.2",
-  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：侧栏 macOS 玻璃风格卡片显示官方余额、今日估算费用、官方今日消费（可一键跳转官方用量页）与峰谷进度条；明细弹窗含本机估算与官方平台用量对账；每轮/本会话费用；轮询间隔可配；cost_lite_report 工具、只读 HTTP 路由与 CLI。",
+  "version": "0.7.0",
+  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：侧栏玻璃卡片显示余额/本机今日/官方今日/峰谷进度条；玻璃明细弹窗含 今日按小时费用曲线、近7天/全部按天柱状图、Token 构成环形图、按模型占比条、峰谷倒计时与官方平台用量对账；每轮/本会话费用；轮询可配；cost_lite_report 工具、只读 HTTP 路由与 CLI。",
   "type": "module",
   "main": "index.js",
   "icon": "./icon.svg",
@@ -64,7 +64,7 @@
   "dshhub": {
     "schemaVersion": 1,
     "displayName": "dsh-cost-lite",
-    "summary": "DeepSeek Harness 轻量费用账本：官方人民币峰谷价估算、逐次调用 JSONL 账本、侧栏余额/今日/官方今日/峰谷进度条、明细弹窗（含官方平台今日用量对账与跳转）、每轮与本会话费用、可调轮询、cost_lite_report 工具、只读 HTTP 路由与 CLI。",
+    "summary": "轻量、可审计的 DeepSeek Harness 费用账本插件：侧栏玻璃卡片显示余额/本机今日/官方今日/峰谷进度条；玻璃明细弹窗含 今日按小时费用曲线、近7天/全部按天柱状图、Token 构成环形图、按模型占比条、峰谷倒计时与官方平台用量对账；每轮/本会话费用；轮询可配；cost_lite_report 工具、只读 HTTP 路由与 CLI。",
     "categories": [
       "费用",
       "Web UI",
