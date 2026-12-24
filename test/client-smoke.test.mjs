@@ -10,6 +10,10 @@ const TODAY = {
     'deepseek-flash': { calls: 3, unpricedCalls: 0, costCny: 0.2398, usage: { input: 100, cacheRead: 500, cacheWrite: 0, output: 200, reasoning: 0 } },
   },
   byDay: { '2026-12-24': { calls: 3, unpricedCalls: 0, costCny: 0.2398 } },
+  byChannel: {
+    official: { calls: 3, unpricedCalls: 0, costCny: 0.2398, equivalentCny: 0, usage: { input: 100, cacheRead: 500, cacheWrite: 0, output: 200, reasoning: 0 } },
+    'third-party': { calls: 0, unpricedCalls: 0, costCny: 0, equivalentCny: 0, usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0 } },
+  },
   byHour: {
     '09': { calls: 1, unpricedCalls: 0, costCny: 0.1 },
     '13': { calls: 2, unpricedCalls: 0, costCny: 0.1398 },
@@ -144,7 +148,9 @@ test('client.js registers chip + dialog + turn + composer entries and reads Host
     const allText = textOf(tree)
     assert.match(allText, /官方平台 · 今日/)
     assert.match(allText, /官方消费 ¥5\.6900 · 422 次 · 94,638,613 tokens/)
-    assert.match(allText, /本机估算与官方差额 \+¥5\.4502/)
+    assert.match(allText, /官方与本机官方渠道估算差额 \+¥5\.4502/)
+    assert.match(allText, /官方 DeepSeek API/)
+    assert.match(allText, /第三方渠道（API \/ 订阅）/)
     assert.match(allText, /打开官方用量信息页面 ↗/)
     assert.ok(fetchCalls.includes('/dsh-cost-lite/platform?refresh=0'))
     const dialogLink = findElement(tree, n => n.type === 'a' && n.props && n.props.href === 'https://platform.deepseek.com/usage')
@@ -233,6 +239,10 @@ test('client.js shows plan equivalent totals and a 订阅方案 section for subs
     byDay: { '2026-12-24': { calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5 } },
     byHour: { '13': { calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5 } },
     byPlan: { alibaba: { planId: 'alibaba', planLabel: '阿里百炼 Coding Plan', calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5, usage: { input: 1000, cacheRead: 2000, cacheWrite: 0, output: 300, reasoning: 0 } } },
+    byChannel: {
+      official: { calls: 0, unpricedCalls: 0, costCny: 0, equivalentCny: 0, usage: { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, reasoning: 0 } },
+      'third-party': { calls: 1, unpricedCalls: 0, costCny: 0, equivalentCny: 0.5, usage: { input: 1000, cacheRead: 2000, cacheWrite: 0, output: 300, reasoning: 0 } },
+    },
     warnings: [
       { code: 'price-mismatch', message: '「阿里百炼 Coding Plan」的 deepseek-v4.1-flash 价格与 DeepSeek 官方不一致：渠道固定 ¥0.03/¥1.50/¥6.00；官方空闲 ¥0.02/¥1.00/¥4.00，高峰 ¥0.04/¥2.00/¥8.00（每百万：缓存读/未缓存输入/输出）', count: 1 },
       { code: 'peak-mismatch', message: '「阿里百炼 Coding Plan」未采用 DeepSeek 官方峰谷计价（渠道为固定价，不随官方高峰/空闲时段变化）；官方高峰为北京时间工作日 09:00–12:00、14:00–18:00', count: 1 },
@@ -293,6 +303,8 @@ test('client.js shows plan equivalent totals and a 订阅方案 section for subs
     assert.match(allText, /阿里百炼 Coding Plan/)
     assert.match(allText, /¥0\.5000 等值 · 1 次/)
     assert.match(allText, /按量实付 ¥0\.0000/)
+    assert.match(allText, /官方 DeepSeek API/)
+    assert.match(allText, /第三方渠道（API \/ 订阅）/)
   } finally {
     if (previousWindow === undefined) delete globalThis.window
     else globalThis.window = previousWindow

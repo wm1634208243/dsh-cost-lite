@@ -10,7 +10,7 @@
 - 每次调用一行 JSON，随时可以用 `grep`/`jq` 审计
 - 内置 DeepSeek 官方 CNY 峰谷价表 + 可选单价覆盖
 
-> 状态：**v0.9.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
+> 状态：**v0.10.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
 
 ---
 
@@ -174,7 +174,7 @@ Token：未缓存输入 217,666 · 缓存读取 3,950,720 · 缓存写入 0 · �
 
 ### 未配置的第三方渠道：官方价兜底 + 一致性提醒
 
-- 没有在 `providers` 里配置的非 DeepSeek provider，只要模型能识别为 DeepSeek Flash / Pro 系列，v0.9 起**直接按官方人民币价表与官方峰谷日历估算**，记为 `priceSource:"official-fallback"`、`billing:"api"` 的按量估算（不再显示未定价 ¥0）。识别不了的模型仍按未定价记录 token。
+- 没有在 `providers` 里配置的非 DeepSeek provider，只要模型能识别为 DeepSeek Flash / Pro 系列，v0.9 起**直接按官方人民币价表与官方峰谷日历估算**（v0.10 起在汇总与界面中单列为 `third-party` 渠道，不与官方 API 混淆），记为 `priceSource:"official-fallback"`、`billing:"api"` 的按量估算（不再显示未定价 ¥0）。识别不了的模型仍按未定价记录 token。
 - 配置了 `providers` 的渠道，会与该模型的**官方空闲价与高峰价**逐项比对：若缓存读/未缓存输入/输出任一项单价不同，或渠道没有采用官方峰谷（`peakEnabled !== true`），该调用记录会带上 `warnings`：
   - `price-mismatch`：渠道价目 vs 官方空闲/高峰价（每百万 token）
   - `peak-mismatch`：渠道为固定价、不随官方高峰/空闲变化
@@ -213,6 +213,7 @@ Token：未缓存输入 217,666 · 缓存读取 3,950,720 · 缓存写入 0 · �
 - **`models`**：键是模型 id（原始名或规范化名均可，找不到时可用 `"*"` 通配）；单价单位 **CNY / 每百万 token**：`cacheHit`（缓存命中）、`cacheMiss`（未命中，也接受 `input`）、`output`；可选 `cacheWrite`、`reasoning`、`peak`（给了 `peak:true` 时峰价翻倍，或写显式 `peak:{...}`），`peakEnabled` 默认 `false`（订阅通常不分峰谷；设为 `true` 复用 DeepSeek 的峰谷日历）。
 - **账本字段**：每条调用记录 `billing`（`api`/`plan`）、`planId`、`planLabel`、`costCny`（按量实付估算）、`equivalentCny`（订阅等值）、`apiCostCny`。
 - **汇总与界面**：`本机今日` / 弹窗大数字 / 按模型 / 按天·小时图 = `按量 + 订阅等值` 的合计；弹窗顶部注明 `按量 ¥x + 订阅等值 ¥y（API 等值，非实付）`，并新增「订阅方案 · API 等值（非实付）」卡片列出每个 plan 的等值、次数与 token。CLI 报告同样输出「其中：按量… · 订阅等值…」。
+- **官方 API vs 第三方 API 渠道拆分**（v0.10）：每条记录带 `channel: "official" | "third-party"`；汇总新增 `byChannel.official` / `byChannel['third-party']`。弹窗在峰谷胶囊下方新增两张渠道卡：**官方 DeepSeek API**（按量估算 · 次数 · 输入/输出）与**第三方渠道（API / 订阅）**（按量 + 订阅等值 · 次数）。「官方平台对账」的差额只与官方渠道成本比较，不再把第三方消费混进差额。CLI 报告输出「官方 DeepSeek 渠道 / 第三方渠道」两行。
 - **未包含**：阿里百炼 / MiniMax 的订阅额度、剩余配额、月费回本倍数需要各厂商额度接口或手填额度，本版尚未接入；`equivalentCny` 只按你配置的模型列表价折算用量价值。未配置的 provider 仍按未定价记录（token 保留、费用 ¥0）。
 
 ## 轮询间隔与官方风控

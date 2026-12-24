@@ -1,7 +1,7 @@
 {
   "name": "dsh-cost-lite",
-  "version": "0.9.0",
-  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：DeepSeek 官方与第三方渠道（未配置的已知模型自动按官方价兜底）；配置渠道的价格/峰谷与官方不一致时检测并弹窗提醒；侧栏玻璃卡片、明细弹窗与图表、每轮/本会话费用、官方平台对账、可调轮询。",
+  "version": "0.10.0",
+  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：官方 DeepSeek API 与第三方渠道（API/订阅）分开统计；未配置的第三方渠道按官方价兜底，配置渠道价格/峰谷与官方不一致时弹窗提醒；侧栏玻璃卡片、明细弹窗与图表、每轮/本会话费用、官方平台对账、可调轮询。",
   "type": "module",
   "main": "index.js",
   "icon": "./icon.svg",

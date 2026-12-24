@@ -104,6 +104,15 @@ window.__ModuleLoader__.load({
 .dcl-section{margin-top:14px}
 .dcl-card-glass{padding:13px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
 .dcl-h{margin:0 0 8px;font-size:11.5px;line-height:16px;font-weight:600;letter-spacing:.04em;color:rgba(148,163,184,.9)}
+.dcl-channels{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
+@media (max-width:560px){.dcl-channels{grid-template-columns:1fr}}
+.dcl-channel{padding:12px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.09);background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.02));box-shadow:inset 0 1px 0 rgba(255,255,255,.08)}
+.dcl-channel-head{display:flex;align-items:center;gap:6px;font-size:11px;line-height:16px;font-weight:600;letter-spacing:.03em;color:rgba(148,163,184,.92)}
+.dcl-channel-dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dcl-channel-dot.official{background:#38bdf8;box-shadow:0 0 8px rgba(56,189,248,.6)}
+.dcl-channel-dot.third{background:#fbbf24;box-shadow:0 0 8px rgba(251,191,36,.5)}
+.dcl-channel-amount{margin-top:5px;font-size:22px;line-height:28px;font-weight:700;letter-spacing:-.02em;color:#f8fafc;font-variant-numeric:tabular-nums}
+.dcl-channel-meta{margin-top:3px;font-size:11px;line-height:16px;color:rgba(148,163,184,.8)}
 .dcl-two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px}
 .dcl-panel{min-width:0}
 @media (max-width:560px){.dcl-two{grid-template-columns:1fr}}
@@ -208,6 +217,11 @@ body:not([data-ds-dark-theme]) .dcl-btn:hover{background:rgba(15,23,42,.1)}
 body:not([data-ds-dark-theme]) .dcl-btn-primary{background:#0284c7;border-color:#0284c7;color:#fff}
 body:not([data-ds-dark-theme]) .dcl-btn-primary:hover{background:#0369a1}
 body:not([data-ds-dark-theme]) .dcl-warning-card{border-color:rgba(180,83,9,.2);background:linear-gradient(160deg,rgba(245,158,11,.1),rgba(255,255,255,.4))}
+
+body:not([data-ds-dark-theme]) .dcl-channel{background:linear-gradient(160deg,rgba(255,255,255,.72),rgba(248,250,252,.48));border-color:rgba(15,23,42,.07);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 1px 2px rgba(15,23,42,.04)}
+body:not([data-ds-dark-theme]) .dcl-channel-head{color:#64748b}
+body:not([data-ds-dark-theme]) .dcl-channel-amount{color:#0f172a}
+body:not([data-ds-dark-theme]) .dcl-channel-meta{color:#64748b}
 
 `
 
@@ -835,6 +849,25 @@ body:not([data-ds-dark-theme]) .dcl-warning-card{border-color:rgba(180,83,9,.2);
                 h('span', { className: 'dcl-dot' }), `当前计价：${pText}${suffix}`))
             }
 
+            const channelData = data.byChannel
+            if (channelData) {
+              const officialCh = channelData.official || {}
+              const thirdCh = channelData['third-party'] || {}
+              const thirdApiCost = Number(thirdCh.costCny) || 0
+              const thirdEqCost = Number(thirdCh.equivalentCny) || 0
+              children.push(h('div', { className: 'dcl-channels', key: 'channels' },
+                h('div', { className: 'dcl-channel' },
+                  h('div', { className: 'dcl-channel-head' }, h('span', { className: 'dcl-channel-dot official' }), '官方 DeepSeek API'),
+                  h('div', { className: 'dcl-channel-amount' }, formatCny(bucketTotal(officialCh))),
+                  h('div', { className: 'dcl-channel-meta' }, `按量估算 · ${formatInt(officialCh.calls || 0)} 次 · 输入 ${formatInt(officialCh.usage && officialCh.usage.input)} · 输出 ${formatInt(officialCh.usage && officialCh.usage.output)}`)),
+                h('div', { className: 'dcl-channel' },
+                  h('div', { className: 'dcl-channel-head' }, h('span', { className: 'dcl-channel-dot third' }), '第三方渠道（API / 订阅）'),
+                  h('div', { className: 'dcl-channel-amount' }, formatCny(bucketTotal(thirdCh))),
+                  h('div', { className: 'dcl-channel-meta' }, thirdEqCost > 0
+                    ? `按量 ${formatCny(thirdApiCost)} + 订阅等值 ${formatCny(thirdEqCost)} · ${formatInt(thirdCh.calls || 0)} 次`
+                    : `按量估算 · ${formatInt(thirdCh.calls || 0)} 次`))))
+            }
+
             const chartModel = buildChartModel(data, period)
             children.push(h('div', { className: 'dcl-section dcl-card-glass', key: 'trend' },
               h('div', { style: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '10px' } },
@@ -877,13 +910,16 @@ body:not([data-ds-dark-theme]) .dcl-warning-card{border-color:rgba(180,83,9,.2);
           if (platform || (snap.platform && snap.platform.status === 'error')) {
             const platChildren = [h('div', { className: 'dcl-h', key: 'h' }, '官方平台 · 今日（账号全量）')]
             if (platform) {
-              const diff = (Number(platform.costCny) || 0) - (Number(data && data.costCny) || 0)
+              const officialApiCost = data && data.byChannel && data.byChannel.official
+                ? Number(data.byChannel.official.costCny) || 0
+                : (Number(data && data.costCny) || 0)
+              const diff = (Number(platform.costCny) || 0) - officialApiCost
               const diffText = diff >= 0 ? `+${formatCny(diff)}` : `-${formatCny(-diff)}`
               platChildren.push(h('div', { className: 'dcl-row-meta', key: 'stats' },
                 `官方消费 ${formatCny(platform.costCny)} · ${formatInt(platform.requests)} 次 · ${formatInt(platform.tokens)} tokens`))
               platChildren.push(h('div', { className: 'dcl-row-meta', key: 'diff' },
                 period === 'today'
-                  ? `本机估算与官方差额 ${diffText}；官方为账号级全量（含其他客户端、插件启用前、峰值时段用量），本机只统计 DSH 账本。`
+                  ? `官方与本机官方渠道估算差额 ${diffText}；官方为账号级全量（含其他客户端、插件启用前、峰值时段用量），第三方渠道消费不计入此处。`
                   : '官方为今日账号级全量；切换「今日」页签可与本机估算对比差额。'))
             } else {
               platChildren.push(h('div', { className: 'dcl-row-meta', key: 'err' },

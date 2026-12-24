@@ -319,6 +319,12 @@ test('summarize separates API cost from plan equivalent and aggregates byPlan', 
     near(summary.byModel['deepseek-flash'].costCny, 0.5110364)
     near(summary.byModel['deepseek-v4.1-flash'].equivalentCny, 0.5110364)
     assert.equal(summary.byModel['deepseek-v4.1-flash'].costCny, 0)
+    assert.equal(summary.byChannel.official.calls, 1)
+    near(summary.byChannel.official.costCny, 0.5110364)
+    assert.equal(summary.byChannel.official.equivalentCny, 0)
+    assert.equal(summary.byChannel['third-party'].calls, 1)
+    assert.equal(summary.byChannel['third-party'].costCny, 0)
+    near(summary.byChannel['third-party'].equivalentCny, 0.5110364)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

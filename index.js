@@ -191,6 +191,8 @@ export function accountCall({ paths, pricing, usage, meta, now = Date.now }) {
     apiCostCny: estimate.priced ? (estimate.apiCostCny ?? estimate.costCny) : 0,
     equivalentCny: estimate.priced ? (estimate.equivalentCny ?? 0) : 0,
     priceSource: estimate.priceSource ?? 'official',
+    channel: (estimate.priceSource === 'official' || (estimate.priceSource === 'user-override' && provider.toLowerCase().includes('deepseek')))
+      ? 'official' : 'third-party',
     warnings: Array.isArray(estimate.warnings) ? estimate.warnings : [],
   }
   appendCall(paths, record)
