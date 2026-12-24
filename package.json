@@ -1,0 +1,55 @@
+{
+  "name": "dsh-cost-lite",
+  "version": "0.1.0",
+  "description": "轻量、可审计的 DeepSeek Harness 费用账本插件：按 DeepSeek 官方人民币峰谷价估算每次调用成本，提供 cost_lite_report 工具、只读 HTTP 路由与独立 CLI。零第三方依赖、无网络访问。",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./lib/pricing.js": "./lib/pricing.js",
+    "./lib/store.js": "./lib/store.js",
+    "./lib/format.js": "./lib/format.js",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "dsh-cost-lite-report": "./bin/report.mjs"
+  },
+  "files": [
+    "index.js",
+    "lib/",
+    "bin/",
+    "test/",
+    "cordis.patch.yml",
+    "README.md",
+    "README.en.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "report": "node bin/report.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "author": "wm1634208243",
+  "keywords": [
+    "deepseek-harness",
+    "dsh-plugin",
+    "cost",
+    "billing",
+    "usage",
+    "deepseek"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "compatibility": {
+      "dsh": "*",
+      "dshReleases": {
+        "0.3.0-rc.5": "compatible"
+      }
+    }
+  }
+}

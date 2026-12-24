@@ -1,0 +1,6 @@
+# dsh-cost-lite bundle patch: one host-only row.
+# The row name resolves from the profile's own node_modules after
+# `dsh plugin --profile <profile> add github:wm1634208243/dsh-cost-lite`.
+- insert:
+    - id: cost-lite
+      name: dsh-cost-lite

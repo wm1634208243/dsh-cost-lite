@@ -1,0 +1,221 @@
+# dsh-cost-lite
+
+一个**轻量、可审计**的 [DeepSeek Harness（DSH）](https://github.com/deepseek-ai) 费用账本插件。它只做一件事：把宿主上报的每次模型调用用量，按 DeepSeek 官方人民币峰谷价换算成费用，追加写进本机账本，并提供一个模型工具、一个只读 HTTP 路由和一个独立 CLI 来查账。
+
+- 零第三方依赖、无网络访问、不读取对话正文/工具参数
+- 每次调用一行 JSON，随时可以用 `grep`/`jq` 审计
+- 内置 DeepSeek 官方 CNY 峰谷价表 + 可选单价覆盖
+
+> 状态：**v0.1.0 / 早期版本**。这是本地估算工具，不是 DeepSeek 官方账单。请把平台账单作为最终依据。
+
+---
+
+## 它解决什么问题
+
+[dsh-cost-meter](https://github.com/Han-1413141/dsh-cost-meter) 功能全但体量大；如果你只想要：
+
+1. 按 **DeepSeek 官方人民币价** 估算 DSH 费用；
+2. 每次调用的 token、档位、单价、金额都能逐条查；
+3. 一个模型可以直接调用的查账工具 + 一个终端报表脚本；
+
+那么这个插件足够，而且代码量小（核心约 700 行，含注释）方便自己改价表。
+
+## 计费口径
+
+内置价表来自 DeepSeek 官方中文定价页的 **2026-09 档期**，单位：人民币元 / 每百万 token。
+
+| 模型族 | 档位 | 缓存读取 `cacheHit` | 未缓存输入 `cacheMiss` | 输出 `output` |
+|---|---|---|---|---|
+| Flash（`deepseek-flash`、`deepseek-v4.1-flash`、`deepseek-v4-flash`、`deepseek-v4-flash-vision-exp`） | 谷价 off-peak | ¥0.02 | ¥1 | ¥4 |
+| Flash | 峰价 peak | ¥0.04 | ¥2 | ¥8 |
+| Pro（`deepseek-v4-pro`） | 谷价 | ¥0.15 | ¥4.5 | ¥13.5 |
+| Pro | 峰价 | ¥0.30 | ¥9 | ¥27 |
+
+**公式（每次调用）：**
+
+```
+costCny = ( input   × cacheMiss
+          + output  × output
+          + cacheRead × cacheHit
+          + cacheWrite × (cacheWrite价 ?? cacheHit价)
+          + reasoning × reasoning价(默认 0) ) / 1_000_000
+```
+
+- `input` 指**未命中缓存**的输入 token（宿主上报的 `inputTokens`）；`cacheReadTokens` 单列。
+- `reasoningTokens` 仅在内置或覆盖价表给出 `reasoning` 单价时才另计；DeepSeek 内置表不另计。
+- 费用以 **CNY** 记账；不做汇率换算。
+- **峰谷按请求发起时刻判定**，不是完成时刻。
+- 峰时段：UTC 01:00–04:00、06:00–10:00（北京 09:00–12:00、14:00–18:00），半开区间。
+- 周末（2026-08-23 起，北京日历日）与配置的中国法定节假日全天谷价。
+- 历史档位：`2026-08-16 16:00 UTC` 之前用 legacy base 价；`2026-08-16` 至 `2026-09-10 04:00 UTC` 之间用 2026-08 档期（Flash 谷价为 ¥0.05/¥1.5/¥4.5）；之后用上表。详见 `lib/pricing.js` 注释。
+- 只有**provider id 含 `deepseek`** 的调用才会被计价。其他渠道或未知模型仍会记一行，但 `priced:false`、`costCny:0`，报告里会提示“未定价”，不会假装免费。
+
+## 安装
+
+DSH Desktop 使用自带 CLI 和 `desktop` profile：
+
+```sh
+dsh plugin --profile desktop add github:wm1634208243/dsh-cost-lite
+```
+
+或直接从本地目录安装（开发时）：
+
+```sh
+dsh plugin --profile desktop add /absolute/path/to/dsh-cost-lite
+```
+
+安装后**重启 DSH**。本插件是 host-only（无前端界面），加载后会：
+
+1. 监听 `llm/stream` 瀑布，捕获 `usage` 块；必要时用 `session/event` 的 `assistant/message` 兜底；
+2. 往 `$DSH_HOME/storages/dsh-cost-lite/calls/YYYY-MM-DD.jsonl` 追加记录；
+3. 注册模型工具 `cost_lite_report`；
+4. 注册只读路由 `GET /dsh-cost-lite/report`（受 DSH webserver 的 `auth: 'required'` 保护）。
+
+## 怎么用
+
+### 1. 在对话里让模型查账
+
+对 agent 说：
+
+> 跑一下 `cost_lite_report`，period 用 today。
+
+工具参数：
+
+| 参数 | 说明 |
+|---|---|
+| `period` | `today`（默认） / `7d`（含今天近 7 个自然日） / `total`（全部保留记录） |
+| `sessionId` | 可选，只统计指定会话 |
+
+返回一份文本报告：调用次数、估算费用、各 token 桶、按模型拆分、未定价提示。
+
+### 2. HTTP 只读接口
+
+```
+GET /dsh-cost-lite/report?period=today
+GET /dsh-cost-lite/report?period=7d&sessionId=<id>
+```
+
+返回 JSON（`summary` 结构，含 `calls`、`costCny`、`usage`、`byModel`、`bySession`、`byDay`）。与 DSH 其他私有路由一样需要登录态。
+
+### 3. 终端 CLI
+
+```sh
+node bin/report.mjs --period today
+node bin/report.mjs --period 7d --json
+node bin/report.mjs --period total --session <session-id>
+node bin/report.mjs --home /custom/dsh-home --period today
+```
+
+输出示例：
+
+```
+DSH Cost Lite · 今日（2026-12-24）
+调用 46 次 · 估算费用 ¥0.5110（CNY；按内置峰谷价估算，不等于官方账单）
+Token：未缓存输入 217,666 · 缓存读取 3,950,720 · 缓存写入 0 · 输出 53,589
+按模型：
+  - deepseek-flash：¥0.5110 · 46 次 · …
+```
+
+## 用户配置（可选）
+
+编辑 `$DSH_HOME/storages/dsh-cost-lite/config.json`（默认 `~/.dsh/storages/dsh-cost-lite/config.json`），重载插件或重启 DSH 后生效：
+
+```json
+{
+  "peakEnabled": true,
+  "holidays": ["2026-10-01", "2026-10-02"],
+  "models": {
+    "deepseek-flash": { "cacheHit": 0.02, "cacheMiss": 1, "output": 4 },
+    "deepseek-v4-pro": {
+      "cacheHit": 0.15, "cacheMiss": 4.5, "output": 13.5,
+      "peak": { "cacheHit": 0.30, "cacheMiss": 9, "output": 27 }
+    }
+  }
+}
+```
+
+- `models` 的键是模型 id（如 `deepseek-flash`）。给了覆盖就以覆盖为准，**不再走内置档期**；把 `cacheHit/cacheMiss/output` 视为谷价，峰价默认翻倍，提供了 `peak` 对象则用 `peak` 里的值。
+- 可选字段：`cacheWrite`（缺省跟 `cacheHit`）、`reasoning`（缺省 0）。
+- `peakEnabled: false` 时始终按谷价。
+- 改完价表后历史记录不会自动重算——旧调用保留当时写入的金额；要重算请自行处理 `calls/*.jsonl`（或开新账本目录）。
+
+## 账本与隐私
+
+```
+$DSH_HOME/storages/dsh-cost-lite/
+├── config.json                 # 可选
+└── calls/
+    ├── 2026-12-24.jsonl        # 每行一次已入账调用
+    └── ...
+```
+
+一行记录形如：
+
+```json
+{
+  "at": 1798086532440,
+  "day": "2026-12-24",
+  "sessionId": "session-81c7…",
+  "turn": null,
+  "step": null,
+  "provider": "deepseek-account",
+  "model": "deepseek-flash",
+  "responseModel": "deepseek-flash",
+  "usage": { "input": 18334, "output": 464, "cacheRead": 16768, "cacheWrite": 0, "reasoning": 0 },
+  "priced": true,
+  "pricedModel": "deepseek-flash",
+  "family": "flash",
+  "tier": "offPeak",
+  "rates": { "cacheHit": 0.02, "cacheMiss": 1, "output": 4 },
+  "priceVersion": "cny-deepseek-2026-09",
+  "reason": null,
+  "costCny": 0.0319…
+}
+```
+
+- 不记录对话内容、工具参数、系统提示、密钥、请求头。
+- 不发起任何网络请求；不依赖第三方包（只用 `node:` 内置模块）。
+- 日期按宿主机本地时区归入 `YYYY-MM-DD` 文件；峰谷判定固定用 UTC 窗口 + 北京日历。
+- 删除某个 `calls/*.jsonl` 只会丢掉那天的明细与合计；**删对话不会删这里的账本**。
+- 写入用 `appendFileSync` 追加整行；报告读取会跳过损坏/截断的行。
+
+## 已知边界
+
+- **是估算，不是账单**：平台账单还取决于官方是否调价、账号级其他消费、其他客户端/机器、结算延迟等；本插件只管本机 DSH 在加载期间观察到的调用。
+- **内置价表是静态快照**：DeepSeek 调价后需要更新 `lib/pricing.js` 或写 `config.json` 覆盖。`priceVersion` 会随记录保存。
+- **只支持 DeepSeek 官方 CNY 价**：非 `deepseek` provider 或未知模型记为未定价（token 保留、费用 0）。
+- **没有 UI**：看数走工具 / HTTP / CLI。
+- **没有跨进程锁**：假设单个 DSH 宿主进程写入；多进程同时写同一账本未验证。
+- **嵌套包装路由去重是尽力而为**：用 `AsyncLocalStorage` 标记嵌套 `llm/stream`；若未来出现一次 pull 扇出多条上游流的包装路由，可能漏记或重复，需要按实际路由验证。
+- **宿主机契约**：按 DSH 0.3.0-rc.5 的 `llm/stream` 瀑布、`session/event`、`tools.register`、`webServer.register` 接口实现；仓库内测试用 mock ctx 覆盖了这四类交互，**尚未在真实 DSH 桌面进程里加载回归**——首次安装后请用一条真实对话核对账本数字是否出现。
+- 标题生成、时间线报告等辅助请求如果宿主把它们计入 `llm/stream` 的 usage，同样会被记账；它们也会真实消耗 token。
+
+## 开发与测试
+
+```sh
+node --test test/*.test.mjs
+# 15 tests: 计价公式、峰谷/周末/节假日、历史档期、Pro、别名、未定价、
+#           覆盖配置、账本聚合、格式化、插件流钩子、HTTP 路由、兜底去重
+```
+
+目录：
+
+```
+index.js              宿主插件入口（llm/stream 钩子、兜底、工具、路由）
+lib/pricing.js        内置价表与估算公式
+lib/store.js          追加写账本与聚合
+lib/format.js         文本报告
+bin/report.mjs        终端报表 CLI
+test/cost-lite.test.mjs
+```
+
+## Roadmap
+
+- [ ] 可选的官方页面价格同步（目前故意保持静态，避免解析失败悄悄改账）
+- [ ] 更细的报表：按天/模型/会话导出 CSV
+- [ ] 峰谷提醒（可选）
+- [ ] 在真实 DSH Desktop 宿主上的加载回归测试
+
+## License
+
+MIT
